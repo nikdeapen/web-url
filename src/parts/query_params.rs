@@ -22,8 +22,7 @@ impl<'a> Query<'a> {
     /// A param never matches when its name does not decode to valid UTF-8.
     #[must_use]
     pub fn decoded_param(self, name: &str) -> Option<QueryParam<'a>> {
-        self.params()
-            .find(|param| param.decoded_name().is_ok_and(|decoded| decoded == name))
+        self.params().find(|param| param.is_decoded_name(name))
     }
 }
 

@@ -17,7 +17,9 @@ mod query_params;
 mod scheme;
 
 pub(crate) use decode::*;
+pub(crate) use encode::*;
 pub(crate) use piece_iterator::*;
 
 mod decode;
+mod encode;
 mod piece_iterator;

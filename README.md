@@ -82,7 +82,7 @@ the URL string & they can also be created from their own strings.
 The host is an `address::HostRef`, either a domain name or an IP address. The `address` crate is
 re-exported as `web_url::address`.
 
-## Decoding
+## Encoding & Decoding
 
 The component types hold their text as it appears in the URL, which is still percent-encoded. The
 `decoded` accessors get the plain text, which is borrowed when there is nothing to decode:
@@ -94,6 +94,14 @@ The component types hold their text as it appears in the URL, which is still per
 - `Query::decoded_param` gets the first parameter with a decoded name.
 
 Decoded text that is not valid UTF-8 is a `ParseError::InvalidUtf8` error.
+
+The `decoded` mutations take plain text & percent-encode it as it is written to the URL:
+
+- `add_decoded_param`, `remove_decoded_params`, & `replace_decoded_params` are the query parameter
+  mutations for a decoded name & value. A parameter is matched by its decoded name, so `%61=1` is
+  matched by the name `a`.
+- Every char is encoded but the RFC 3986 unreserved chars: the letters, the digits, & `-._~`. A
+  space is written as `%20` & never as a '+' char.
 
 ```rust
 use std::borrow::Cow;
@@ -108,6 +116,9 @@ assert_eq!(segments, ["my files", "a/b"]);
 let param: QueryParam = url.query().unwrap().decoded_param("q").unwrap();
 assert_eq!(param.value(), Some("rust+%26+cargo"));
 assert_eq!(param.decoded_value().unwrap().as_deref(), Some("rust & cargo"));
+
+let url = url.with_decoded_param("tag", Some("c++ & rust"));
+assert_eq!(url.query().unwrap().as_str(), "?q=rust+%26+cargo&tag=c%2B%2B%20%26%20rust");
 ```
 
 ## Mutations
@@ -120,4 +131,6 @@ URLs can be mutated in place & every mutation keeps the URL normalized:
   `replace_params` replaces every parameter with a name with a single parameter.
 
 The `with_scheme`, `with_host`, `with_port`, `with_path`, `with_query`, `with_fragment`,
-`with_param`, `without_params`, & `with_replaced_params` variants chain on owned URLs.
+`with_param`, `without_params`, & `with_replaced_params` variants chain on owned URLs. The decoded
+mutations chain with `with_decoded_param`, `without_decoded_params`, &
+`with_replaced_decoded_params`.
