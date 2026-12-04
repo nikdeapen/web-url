@@ -30,8 +30,9 @@ pub(crate) fn percent_decode(text: &str) -> Result<Cow<'_, str>, ParseError> {
 /// # Errors
 /// - [ParseError::InvalidUtf8] if the decoded text is not valid UTF-8.
 pub(crate) fn form_decode(text: &str) -> Result<Cow<'_, str>, ParseError> {
-    if !text.contains('+') {
-        return percent_decode(text);
+    // Both chars are searched for in one pass, since most text has neither.
+    if !text.bytes().any(|c| matches!(c, b'+' | b'%')) {
+        return Ok(Cow::Borrowed(text));
     }
 
     // The text is split at the '+' chars before it is decoded, so a `%2B` octet stays a '+' char.
