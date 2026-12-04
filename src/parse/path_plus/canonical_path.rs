@@ -1,3 +1,5 @@
+use crate::parse::DotSegment;
+
 /// Gets the length of the `path` with the dot-segments removed.
 ///
 /// The `path` must be valid, so it starts with a '/'.
@@ -5,8 +7,7 @@
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4>
 pub(crate) fn canonical_path_len(path: &str) -> usize {
-    // A dot-segment always follows a '/', so a path without "/." is already canonical.
-    if !path.contains("/.") {
+    if !may_have_dot_segment(path) {
         return path.len();
     }
 
@@ -15,10 +16,10 @@ pub(crate) fn canonical_path_len(path: &str) -> usize {
     let mut len: usize = 0;
     let mut skip: usize = 0;
     for segment in path[1..].rsplit('/') {
-        match segment {
-            "." => {}
-            ".." => skip += 1,
-            segment => {
+        match DotSegment::parse(segment) {
+            Some(DotSegment::Single) => {}
+            Some(DotSegment::Double) => skip += 1,
+            None => {
                 if skip != 0 {
                     skip -= 1;
                 } else {
@@ -38,8 +39,7 @@ pub(crate) fn canonical_path_len(path: &str) -> usize {
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4>
 pub(crate) fn write_canonical_path(path: &str, url: &mut String) {
-    // A dot-segment always follows a '/', so a path without "/." is already canonical.
-    if !path.contains("/.") {
+    if !may_have_dot_segment(path) {
         url.push_str(path);
         return;
     }
@@ -49,14 +49,14 @@ pub(crate) fn write_canonical_path(path: &str, url: &mut String) {
     // what keeps a leading ".." from escaping the path.
     let start: usize = url.len();
     for segment in path[1..].split('/') {
-        match segment {
-            "." => {}
-            ".." => {
+        match DotSegment::parse(segment) {
+            Some(DotSegment::Single) => {}
+            Some(DotSegment::Double) => {
                 if let Some(index) = url[start..].rfind('/') {
                     url.truncate(start + index);
                 }
             }
-            segment => {
+            None => {
                 url.push('/');
                 url.push_str(segment);
             }
@@ -68,10 +68,20 @@ pub(crate) fn write_canonical_path(path: &str, url: &mut String) {
     }
 }
 
-/// Checks if the last segment of the `path` is a "." or ".." segment, which leaves the canonical
-/// path ending with a '/'.
+/// Checks if the `path` may have a dot-segment.
+///
+/// A dot-segment always follows a '/' & starts with a dot.
+/// The '%' char is searched for first since most paths have none, which skips the `%2e` searches.
+fn may_have_dot_segment(path: &str) -> bool {
+    path.contains("/.") || (path.contains('%') && (path.contains("/%2e") || path.contains("/%2E")))
+}
+
+/// Checks if the last segment of the `path` is a dot-segment.
+///
+/// Removing it leaves the canonical path ending with a '/'.
 fn ends_with_dot_segment(path: &str) -> bool {
-    path.ends_with("/.") || path.ends_with("/..")
+    path.rsplit_once('/')
+        .is_some_and(|(_, last)| DotSegment::parse(last).is_some())
 }
 
 #[cfg(test)]
@@ -109,9 +119,26 @@ mod tests {
             ("/..a", "/..a"),
             ("/a..", "/a.."),
             ("/.a/..", "/"),
-            // The percent-encoding is not decoded, so an escaped dot-segment is ordinary text.
-            ("/%2e%2e", "/%2e%2e"),
-            ("/a/%2e%2e", "/a/%2e%2e"),
+            // A dot may be spelled `%2e`, in either letter case.
+            ("/%2e", "/"),
+            ("/%2E/", "/"),
+            ("/a/%2e/b", "/a/b"),
+            ("/%2e%2e", "/"),
+            ("/a/%2e%2e", "/"),
+            ("/a/b/%2e%2e", "/a/"),
+            ("/a/b/%2E%2e/c", "/a/c"),
+            ("/a/b/.%2e/c", "/a/c"),
+            ("/a/b/%2E./c", "/a/c"),
+            ("/%2e%2e/%2e%2e/a", "/a"),
+            // Only a whole segment is a dot-segment, however its dots are spelled.
+            ("/%2ea", "/%2ea"),
+            ("/a%2e", "/a%2e"),
+            ("/..%2e", "/..%2e"),
+            ("/%2e%2e%2e/a", "/%2e%2e%2e/a"),
+            // Any other escape is ordinary text.
+            ("/%2f/a", "/%2f/a"),
+            ("/a/%20/..", "/a/"),
+            ("/%252e%252e/a", "/%252e%252e/a"),
         ];
         for (path, expected) in test_cases {
             let mut result: String = String::new();

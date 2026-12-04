@@ -81,6 +81,8 @@ mod tests {
             ("http://host/", "/a/../b", "http://host/b"),
             ("http://host/", "/a/./b/", "http://host/a/b/"),
             ("http://host/", "/..", "http://host/"),
+            ("http://host/", "/a/%2e%2e/b", "http://host/b"),
+            ("http://host/", "/a/%2E", "http://host/a/"),
             ("http://host:8080/old?q", "/new", "http://host:8080/new?q"),
         ];
         for (input, path, expected) in test_cases {
