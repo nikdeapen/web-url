@@ -16,6 +16,15 @@ impl<'a> Query<'a> {
     pub fn param(self, name: &str) -> Option<QueryParam<'a>> {
         self.params().find(|param| param.name() == name)
     }
+
+    /// Gets the first param with the decoded `name`.
+    ///
+    /// A param never matches when its name does not decode to valid UTF-8.
+    #[must_use]
+    pub fn decoded_param(self, name: &str) -> Option<QueryParam<'a>> {
+        self.params()
+            .find(|param| param.decoded_name().is_ok_and(|decoded| decoded == name))
+    }
 }
 
 impl<'a> IntoIterator for Query<'a> {
@@ -108,6 +117,34 @@ mod tests {
         for (query, name, expected) in test_cases {
             let query: Query = Query::new(query).unwrap();
             let result: Option<ParamParts> = query.param(name).map(|p| (p.name(), p.value()));
+            assert_eq!(result, *expected, "query={} name={}", query, name);
+        }
+    }
+
+    #[test]
+    fn decoded_param() {
+        // The first param with the decoded name is found. The param is returned as it appears.
+        let test_cases: &[(&str, &str, Option<ParamParts>)] = &[
+            ("?a=1&b=2&a=3", "a", Some(("a", Some("1")))),
+            ("?a%20b=1", "a b", Some(("a%20b", Some("1")))),
+            ("?a+b=1", "a b", Some(("a+b", Some("1")))),
+            ("?a%2Bb=1", "a+b", Some(("a%2Bb", Some("1")))),
+            ("?%61=1&a=2", "a", Some(("%61", Some("1")))),
+            ("?flag", "flag", Some(("flag", None))),
+            ("?a=1", "b", None),
+            // The decoded name is compared, so the name as it appears does not match.
+            ("?a%20b=1", "a%20b", None),
+            // A query that is just a '?' is still one empty param.
+            ("?", "", Some(("", None))),
+            // A name that is not valid UTF-8 never matches.
+            ("?%FF=1&a=2", "a", Some(("a", Some("2")))),
+            ("?%FF=1", "\u{fffd}", None),
+        ];
+
+        for (query, name, expected) in test_cases {
+            let query: Query = Query::new(query).unwrap();
+            let result: Option<ParamParts> =
+                query.decoded_param(name).map(|p| (p.name(), p.value()));
             assert_eq!(result, *expected, "query={} name={}", query, name);
         }
     }

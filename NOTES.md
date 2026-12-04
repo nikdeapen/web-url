@@ -6,8 +6,10 @@
 - URL parts are not string-equal by design. This is to avoid confusion with `#frag` & `frag` etc.
 - An empty query is still a query: `/?` has one parameter with an empty name and a `None` value.
 - A `%2e` dot-segment is removed like a literal one. RFC 3986 defines `%2e` & '.' as equivalent.
+- A '+' char is a space in a decoded query parameter, but not in a decoded path segment.
 
 ## Security
 
 - `InvalidUrlError` removes the user info from the URL in its `Debug` output.
 - The rest of the URL is still printed, so a secret in the path or query can leak.
+- Decoded text can have any char, like a '/' or a NUL, so it is not safe to use as a file name.
