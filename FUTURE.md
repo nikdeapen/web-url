@@ -23,7 +23,9 @@
 
 ## Encoding
 
-- Add percent-encoding & decoding for the path segments & the query param names & values.
+- Add query param mutators that percent-encode a decoded name & value.
+- Add path segment mutators that percent-encode a decoded segment.
+    - A decoded `.` or `..` segment must be refused, since a dot-segment cannot be escaped.
 
 ## Mutations
 

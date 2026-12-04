@@ -1,5 +1,6 @@
 use crate::ParseError::InvalidQueryParam;
-use crate::{ParseError, parse};
+use crate::{ParseError, form_decode, parse};
+use std::borrow::Cow;
 use std::fmt::{Alignment, Debug, Display, Formatter, Write};
 use std::iter::once;
 
@@ -136,6 +137,28 @@ impl<'a> QueryParam<'a> {
 }
 
 impl<'a> QueryParam<'a> {
+    //! Decoding
+    //!
+    //! A '+' char is a space, as in the `application/x-www-form-urlencoded` format.
+
+    /// Gets the decoded name.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidUtf8] if the decoded name is not valid UTF-8.
+    pub fn decoded_name(self) -> Result<Cow<'a, str>, ParseError> {
+        form_decode(self.name)
+    }
+
+    /// Gets the optional decoded value.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidUtf8] if the decoded value is not valid UTF-8.
+    pub fn decoded_value(self) -> Result<Option<Cow<'a, str>>, ParseError> {
+        self.value.map(form_decode).transpose()
+    }
+}
+
+impl<'a> QueryParam<'a> {
     //! Formatting
     //!
     //! The name & value are separate strings, so these write the joined param without building it.
@@ -203,7 +226,9 @@ impl<'a> Display for QueryParam<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::QueryParam;
+    use crate::ParseError::InvalidUtf8;
+    use crate::{ParseError, QueryParam};
+    use std::borrow::Cow;
     use std::fmt::Display;
 
     /// `(name, value)`
@@ -267,6 +292,39 @@ mod tests {
 
             let param: QueryParam = unsafe { QueryParam::new_unchecked(input) };
             assert_eq!((param.name, param.value), *expected, "input={}", input);
+        }
+    }
+
+    #[test]
+    fn decoded() {
+        type Decoded<'a> = (
+            Result<&'a str, ParseError>,
+            Result<Option<&'a str>, ParseError>,
+        );
+        let test_cases: &[(&str, Decoded)] = &[
+            ("name", (Ok("name"), Ok(None))),
+            ("name=", (Ok("name"), Ok(Some("")))),
+            ("name=value", (Ok("name"), Ok(Some("value")))),
+            ("a%20b=c%20d", (Ok("a b"), Ok(Some("c d")))),
+            ("%3D=%26", (Ok("="), Ok(Some("&")))),
+            // A '+' char is a space, but a `%2B` octet is a '+' char.
+            ("a+b=rust+%26+cargo", (Ok("a b"), Ok(Some("rust & cargo")))),
+            ("a%2Bb=1%2B1", (Ok("a+b"), Ok(Some("1+1")))),
+            // The name & value are decoded on their own, so one can fail without the other.
+            ("%FF=ok", (Err(InvalidUtf8), Ok(Some("ok")))),
+            ("ok=%FF", (Ok("ok"), Err(InvalidUtf8))),
+            ("%FF", (Err(InvalidUtf8), Ok(None))),
+        ];
+        for (input, (name, value)) in test_cases {
+            let param: QueryParam = QueryParam::new(input).unwrap();
+
+            let result: Result<Cow<str>, ParseError> = param.decoded_name();
+            assert_eq!(result.as_deref(), name.as_deref(), "input={}", input);
+
+            let result: Result<Option<Cow<str>>, ParseError> = param.decoded_value();
+            let result: Result<Option<&str>, ParseError> =
+                result.as_ref().map(|v| v.as_deref()).map_err(|e| *e);
+            assert_eq!(result, *value, "input={}", input);
         }
     }
 

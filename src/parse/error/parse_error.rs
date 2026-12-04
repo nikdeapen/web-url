@@ -30,6 +30,9 @@ pub enum ParseError {
 
     /// The URL is too long. (must be under 4 GiB)
     UrlTooLong,
+
+    /// The decoded text is not valid UTF-8.
+    InvalidUtf8,
 }
 
 impl Display for ParseError {
@@ -44,6 +47,7 @@ impl Display for ParseError {
             Self::InvalidQueryParam => "invalid query parameter",
             Self::InvalidFragment => "invalid fragment",
             Self::UrlTooLong => "URL too long (>= 4 GiB)",
+            Self::InvalidUtf8 => "invalid UTF-8",
         };
         f.pad(s)
     }

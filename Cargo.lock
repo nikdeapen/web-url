@@ -9,8 +9,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4d0f6b180f4be67a4e96fab97344a7c5b1fe932d5d3a2052b3bc85f042dba7ae"
 
 [[package]]
+name = "enc"
+version = "0.21.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce6c74e1a1f3c4be56086b76ba684f7bfdf2f4dc49a18c9716e0695a1c489af5"
+
+[[package]]
 name = "web-url"
 version = "0.11.0"
 dependencies = [
  "address",
+ "enc",
 ]

@@ -39,8 +39,8 @@ assert_eq!(url.as_str(), "https://example.com/?page=2");
 
 ## Features
 
-This crate has no features. The only dependency is the [`address`](https://crates.io/crates/address)
-crate.
+This crate has no features. The dependencies are the [`address`](https://crates.io/crates/address)
+& [`enc`](https://crates.io/crates/enc) crates.
 
 ## The URL Format
 
@@ -81,6 +81,34 @@ the URL string & they can also be created from their own strings.
 
 The host is an `address::HostRef`, either a domain name or an IP address. The `address` crate is
 re-exported as `web_url::address`.
+
+## Decoding
+
+The component types hold their text as it appears in the URL, which is still percent-encoded. The
+`decoded` accessors get the plain text, which is borrowed when there is nothing to decode:
+
+- `Path::decoded_segments` iterates the decoded segments. An encoded '/' char (`%2F`) stays in its
+  segment.
+- `QueryParam::decoded_name` & `QueryParam::decoded_value` decode the name & the value. A '+' char
+  is a space in these, as in the `application/x-www-form-urlencoded` format.
+- `Query::decoded_param` gets the first parameter with a decoded name.
+
+Decoded text that is not valid UTF-8 is a `ParseError::InvalidUtf8` error.
+
+```rust
+use std::borrow::Cow;
+use std::str::FromStr;
+use web_url::{QueryParam, WebUrl};
+
+let url = WebUrl::from_str("https://example.com/my%20files/a%2Fb?q=rust+%26+cargo").unwrap();
+
+let segments: Vec<Cow<str>> = url.path().decoded_segments().collect::<Result<_, _>>().unwrap();
+assert_eq!(segments, ["my files", "a/b"]);
+
+let param: QueryParam = url.query().unwrap().decoded_param("q").unwrap();
+assert_eq!(param.value(), Some("rust+%26+cargo"));
+assert_eq!(param.decoded_value().unwrap().as_deref(), Some("rust & cargo"));
+```
 
 ## Mutations
 

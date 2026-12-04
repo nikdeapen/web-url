@@ -4,7 +4,7 @@ version = "0.11.0"
 description = "This library aids in processing web-based URLs."
 repository = "https://github.com/nikdeapen/web-url"
 edition = "2024"
-rust-version = "1.87"
+rust-version = "1.88"
 license = "MIT"
 keywords = ["url", "web", "parse", "normalization"]
 categories = ["parser-implementations", "web-programming"]
@@ -21,3 +21,4 @@ must_use_candidate = "warn"
 
 [dependencies]
 address = "0.24.0"
+enc = { version = "0.21.0", default-features = false, features = ["percent"] }
