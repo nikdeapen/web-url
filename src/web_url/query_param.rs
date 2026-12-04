@@ -1,4 +1,4 @@
-use crate::{QueryParam, WebUrl};
+use crate::{Query, QueryParam, QueryParams, WebUrl};
 
 impl WebUrl {
     //! Query Param Mutation
@@ -90,33 +90,60 @@ impl WebUrl {
         let Some(query) = self.query() else {
             return 0;
         };
+        let mut params: QueryParams = query.params();
+        let Some(kept_len) = Self::skip_to_param(&mut params, name) else {
+            return 0;
+        };
 
-        // The query is rebuilt in one pass, starting only once a param has the `name`. The params
-        // before it are unchanged, so they are copied whole: each param spans `push_param_len`
-        // bytes of the query, counting its '?' or '&' separator.
-        let mut matched: usize = 0;
-        let mut rebuilt: String = String::new();
-        let mut separator: usize = 0;
-        for param in query.params() {
+        // The query is rebuilt in one pass, starting only once a param has the `name`.
+        let mut rebuilt: String = Self::start_rebuilt_query(query, kept_len, replacement);
+        let matched: usize = 1 + Self::push_params_without(&mut rebuilt, params, name);
+        self.set_query_str(rebuilt.as_str());
+        matched
+    }
+
+    /// Advances the `params` past the first param with the `name` & gets the length before it.
+    ///
+    /// Each param before it spans `push_param_len` bytes, counting its '?' or '&' separator.
+    /// The length is `None` when no param has the `name`.
+    fn skip_to_param(params: &mut QueryParams, name: &str) -> Option<usize> {
+        let mut len: usize = 0;
+        for param in params {
             if param.name() == name {
-                if matched == 0 {
-                    let max_len: usize =
-                        query.as_str().len() + replacement.map_or(0, Self::push_param_len);
-                    rebuilt.reserve(max_len);
-                    rebuilt.push_str(&query.as_str()[..separator]);
-                    if let Some(replacement) = replacement {
-                        Self::push_query_param(&mut rebuilt, replacement);
-                    }
-                }
-                matched += 1;
-            } else if matched != 0 {
-                Self::push_query_param(&mut rebuilt, param);
+                return Some(len);
             }
-            separator += Self::push_param_len(param);
+            len += Self::push_param_len(param);
         }
+        None
+    }
 
-        if matched != 0 {
-            self.set_query_str(rebuilt.as_str());
+    /// Starts the rebuilt query with the first `kept_len` bytes of the `query` & the `replacement`.
+    ///
+    /// The params before the first match are unchanged, so they are copied whole.
+    /// The capacity fits the rest of the `query` too, so the string never grows.
+    fn start_rebuilt_query(
+        query: Query,
+        kept_len: usize,
+        replacement: Option<QueryParam>,
+    ) -> String {
+        let max_len: usize = query.as_str().len() + replacement.map_or(0, Self::push_param_len);
+        let mut rebuilt: String = String::with_capacity(max_len);
+        rebuilt.push_str(&query.as_str()[..kept_len]);
+        if let Some(replacement) = replacement {
+            Self::push_query_param(&mut rebuilt, replacement);
+        }
+        rebuilt
+    }
+
+    /// Appends the `params` without the `name` to the `query` & gets the number with the `name`.
+    fn push_params_without(query: &mut String, params: QueryParams, name: &str) -> usize {
+        let mut matched: usize = 0;
+        for param in params {
+            if param.name() == name {
+                matched += 1;
+            } else {
+                Self::push_query_param(query, param);
+            }
         }
         matched
     }
