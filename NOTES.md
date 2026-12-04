@@ -9,4 +9,5 @@
 
 ## Security
 
-- `InvalidUrlError` includes the URL in its `Debug` output. This can leak credentials.
+- `InvalidUrlError` removes the user info from the URL in its `Debug` output.
+- The rest of the URL is still printed, so a secret in the path or query can leak.
