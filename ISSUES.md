@@ -10,8 +10,3 @@
 - Reject a host whose final label is a hex number, like `0x7f000001`.
     - It parses as a domain here but as `127.0.0.1` under the WHATWG rules.
     - The check belongs in the `address` domain validation.
-
-## Errors
-
-- Decide if `InvalidUrlError` redacts the URL in its `Debug` output.
-    - A rejected `http://user:pass@host/` prints the credentials.
