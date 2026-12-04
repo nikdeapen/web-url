@@ -1,8 +1,8 @@
 use std::fmt::{Display, Formatter};
 
 /// An error parsing a web-based URL.
-#[derive(Copy, Clone, Ord, PartialOrd, Eq, PartialEq, Hash, Debug)]
 #[non_exhaustive]
+#[derive(Copy, Clone, Ord, PartialOrd, Eq, PartialEq, Hash, Debug)]
 pub enum ParseError {
     /// The scheme is invalid.
     InvalidScheme,

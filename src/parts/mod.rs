@@ -1,7 +1,3 @@
-pub(crate) use piece_iterator::*;
-
-mod piece_iterator;
-
 pub use fragment::*;
 pub use path::*;
 pub use path_segments::*;
@@ -17,3 +13,7 @@ mod query;
 mod query_param;
 mod query_params;
 mod scheme;
+
+pub(crate) use piece_iterator::*;
+
+mod piece_iterator;

@@ -1,6 +1,7 @@
 use crate::ParseError::InvalidQueryParam;
 use crate::{ParseError, parse};
-use std::fmt::{Debug, Display, Formatter};
+use std::fmt::{Alignment, Debug, Display, Formatter, Write};
+use std::iter::once;
 
 /// A web-based URL query parameter.
 ///
@@ -134,18 +135,68 @@ impl<'a> QueryParam<'a> {
     }
 }
 
+impl<'a> QueryParam<'a> {
+    //! Formatting
+    //!
+    //! The name & value are separate strings, so these write the joined param without building it.
+
+    /// Writes the `s` to `f` with the escapes of the `str` debug output, without the quotes.
+    fn write_escaped(f: &mut Formatter<'_>, s: &str) -> std::fmt::Result {
+        for c in s.chars() {
+            // The `str` debug output leaves the '\'' char as it is, which `escape_debug` does not.
+            if c == '\'' {
+                f.write_char(c)?;
+            } else {
+                write!(f, "{}", c.escape_debug())?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes the `name` & `value` joined by an '=' char to `f`, as `Formatter::pad` would.
+    fn pad_joined(f: &mut Formatter<'_>, name: &str, value: &str) -> std::fmt::Result {
+        let len: usize = name.chars().count() + 1 + value.chars().count();
+        let len: usize = f.precision().map_or(len, |precision| precision.min(len));
+        let padding: usize = f.width().map_or(0, |width| width.saturating_sub(len));
+        let before: usize = match f.align() {
+            Some(Alignment::Right) => padding,
+            Some(Alignment::Center) => padding / 2,
+            Some(Alignment::Left) | None => 0,
+        };
+
+        let fill: char = f.fill();
+        (0..before).try_for_each(|_| f.write_char(fill))?;
+        name.chars()
+            .chain(once('='))
+            .chain(value.chars())
+            .take(len)
+            .try_for_each(|c| f.write_char(c))?;
+        (before..padding).try_for_each(|_| f.write_char(fill))
+    }
+}
+
 impl<'a> Debug for QueryParam<'a> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.pad(&format!("\"{}\"", self))
+        let Some(value) = self.value else {
+            return Debug::fmt(self.name, f);
+        };
+        f.write_char('"')?;
+        Self::write_escaped(f, self.name)?;
+        f.write_char('=')?;
+        Self::write_escaped(f, value)?;
+        f.write_char('"')
     }
 }
 
 impl<'a> Display for QueryParam<'a> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        if let Some(value) = self.value {
-            f.pad(&format!("{}={}", self.name, value))
+        let Some(value) = self.value else {
+            return f.pad(self.name);
+        };
+        if f.width().is_none() && f.precision().is_none() {
+            write!(f, "{}={}", self.name, value)
         } else {
-            f.pad(self.name)
+            Self::pad_joined(f, self.name, value)
         }
     }
 }
@@ -153,6 +204,7 @@ impl<'a> Display for QueryParam<'a> {
 #[cfg(test)]
 mod tests {
     use crate::QueryParam;
+    use std::fmt::Display;
 
     /// `(name, value)`
     type ParamParts<'a> = (&'a str, Option<&'a str>);
@@ -215,6 +267,88 @@ mod tests {
 
             let param: QueryParam = unsafe { QueryParam::new_unchecked(input) };
             assert_eq!((param.name, param.value), *expected, "input={}", input);
+        }
+    }
+
+    #[test]
+    fn display() {
+        let test_cases: &[(ParamParts, &str)] = &[
+            (("name", None), "name"),
+            (("name", Some("")), "name="),
+            (("name", Some("value")), "name=value"),
+            (("name", Some("val=ue")), "name=val=ue"),
+            (("", Some("value")), "=value"),
+            (("", Some("")), "="),
+            (("", None), ""),
+        ];
+        for ((name, value), expected) in test_cases {
+            let param: QueryParam = QueryParam::from_parts(name, *value).unwrap();
+            let result: String = param.to_string();
+            assert_eq!(result, *expected, "name={} value={:?}", name, value);
+        }
+    }
+
+    #[test]
+    fn display_padded() {
+        // The padded output must match `Formatter::pad` on the joined string for every option.
+        type Format = fn(&dyn Display, usize, usize) -> String;
+        let formats: &[(&str, Format)] = &[
+            ("default", |d, w, p| format!("{:w$.p$}", d)),
+            ("left", |d, w, p| format!("{:<w$.p$}", d)),
+            ("right", |d, w, p| format!("{:>w$.p$}", d)),
+            ("center", |d, w, p| format!("{:*^w$.p$}", d)),
+            ("zero", |d, w, p| format!("{:0w$.p$}", d)),
+            ("width", |d, w, _| format!("{:>w$}", d)),
+            ("precision", |d, _, p| format!("{:.p$}", d)),
+        ];
+        let test_cases: &[ParamParts] = &[
+            ("name", Some("value")),
+            ("name", Some("")),
+            ("", Some("value")),
+            ("", Some("")),
+            ("name", None),
+        ];
+        for (name, value) in test_cases {
+            let param: QueryParam = QueryParam::from_parts(name, *value).unwrap();
+            let joined: String = param.to_string();
+            for (format_name, format) in formats {
+                for (width, precision) in (0..14).flat_map(|w| (0..14).map(move |p| (w, p))) {
+                    assert_eq!(
+                        format(&param, width, precision),
+                        format(&joined, width, precision),
+                        "param={} format={} width={} precision={}",
+                        joined,
+                        format_name,
+                        width,
+                        precision
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn debug() {
+        // The output must match the `str` debug output of the joined string, escapes included.
+        let test_cases: &[ParamParts] = &[
+            ("name", None),
+            ("name", Some("")),
+            ("name", Some("value")),
+            ("", Some("")),
+            ("it's", Some("it's")),
+            // An invalid param can only come from an unchecked constructor, but must stay readable.
+            ("a\"b", Some("c\\d")),
+            ("a\nb", Some("\u{0}\u{301}\u{4f60}")),
+            ("a\"b", None),
+        ];
+        for (name, value) in test_cases {
+            let param: QueryParam = QueryParam {
+                name,
+                value: *value,
+            };
+            let expected: String = format!("{:?}", param.to_string());
+            let result: String = format!("{:?}", param);
+            assert_eq!(result, expected, "name={:?} value={:?}", name, value);
         }
     }
 }

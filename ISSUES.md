@@ -15,14 +15,3 @@
 
 - Decide if `InvalidUrlError` redacts the URL in its `Debug` output.
     - A rejected `http://user:pass@host/` prints the credentials.
-- Put `#[non_exhaustive]` before the derives on `ParseError`.
-
-## Parts
-
-- Write the `QueryParam` `Display` & `Debug` output without allocating a `String`.
-    - The `Debug` output also skips the escaping the other parts get from `str`.
-
-## Style
-
-- Order the `pub use` groups before the `pub(crate) use` groups in the `mod.rs` files.
-- Split `WebUrl::rebuild_query` into helpers.
