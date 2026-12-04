@@ -71,6 +71,9 @@ impl<'a> Scheme<'a> {
     //! Construction
 
     /// Creates a new scheme.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidScheme] if the `scheme` is not valid.
     pub const fn new(scheme: &'a str) -> Result<Self, ParseError> {
         if Self::is_valid(scheme) {
             Ok(Self { scheme })

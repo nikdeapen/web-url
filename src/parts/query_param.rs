@@ -69,6 +69,9 @@ impl<'a> QueryParam<'a> {
     //! Construction
 
     /// Creates a new query parameter.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidQueryParam] if the `param` is not valid.
     pub const fn new(param: &'a str) -> Result<Self, ParseError> {
         let (name, value) = Self::split(param);
         Self::from_parts(name, value)
@@ -85,6 +88,9 @@ impl<'a> QueryParam<'a> {
     }
 
     /// Creates a new query parameter from the `name` & optional `value`.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidQueryParam] if the `name` or `value` is not valid.
     pub const fn from_parts(name: &'a str, value: Option<&'a str>) -> Result<Self, ParseError> {
         if Self::is_valid_parts(name, value) {
             Ok(Self { name, value })

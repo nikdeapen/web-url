@@ -1,6 +1,6 @@
 # Notes
 
-# URLs
+## URLs
 
 - URLs are ASCII-only by design. Other characters must be IDNA or percent encoded.
 - URL parts are not string-equal by design. This is to avoid confusion with `#frag` & `frag` etc.

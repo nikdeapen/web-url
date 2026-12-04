@@ -29,6 +29,9 @@ impl<'a> Fragment<'a> {
     //! Construction
 
     /// Creates a new fragment.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidFragment] if the `fragment` is not valid.
     pub const fn new(fragment: &'a str) -> Result<Self, ParseError> {
         if Self::is_valid(fragment) {
             Ok(Self { fragment })
