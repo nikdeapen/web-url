@@ -10,8 +10,6 @@
 - Reject a host whose final label is a hex number, like `0x7f000001`.
     - It parses as a domain here but as `127.0.0.1` under the WHATWG rules.
     - The check belongs in the `address` domain validation.
-- Decide if a `%2e` dot-segment is removed or rejected.
-    - `/a/%2e%2e/b` keeps the segment here but is `/b` under the WHATWG rules.
 
 ## Errors
 

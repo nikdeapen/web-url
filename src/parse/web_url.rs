@@ -92,6 +92,13 @@ mod tests {
             // The path dot-segments are removed.
             ("http://host/a/../b", Ok("http://host/b")),
             ("http://host/a/./b/", Ok("http://host/a/b/")),
+            // A dot may be spelled `%2e` in the path; the query & fragment are preserved exactly.
+            ("http://host/a/%2e%2e/b", Ok("http://host/b")),
+            ("http://host/a/%2E/b/.%2e", Ok("http://host/a/")),
+            (
+                "http://host/%2e%2e?%2e%2e#%2e%2e",
+                Ok("http://host/?%2e%2e#%2e%2e"),
+            ),
             // The error names the most specific part that can be blamed.
             ("", Err(InvalidScheme)),
             ("no-scheme", Err(InvalidScheme)),

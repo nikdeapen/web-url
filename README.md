@@ -61,8 +61,9 @@ digits, so `%zz` is rejected.
 Parsed URLs are always normalized: the scheme & host are lowercased, an IP address host is rewritten
 in the canonical `address` form (`[0:0:0:0:0:0:0:1]` -> `[::1]`), an empty port is dropped along
 with its ':', a port with leading zeros is rewritten, a URL parsed without a path gets the path '/',
-& the path dot-segments are removed (`/a/../b` -> `/b`). The query & fragment are preserved exactly.
-The percent-encoding is validated but not normalized, so `%7e` & `~` stay distinct.
+& the path dot-segments are removed (`/a/../b` -> `/b`). A dot-segment may spell its dots as `%2e`,
+so `/a/%2e%2e/b` is also `/b`. The query & fragment are preserved exactly. The percent-encoding is
+otherwise validated but not normalized, so `%7e` & `~` stay distinct.
 
 Parsing with `TryFrom<String>` reuses the allocation when the URL is already normalized & recovers
 the original string on error.

@@ -19,7 +19,7 @@
 - Decide each of these before 1.0, since they change which URLs are equal.
 - Elide ports for known protocols like http.
 - Normalize trailing dots in domain parsing: `example.com.`.
-- Normalize the percent-encoding; it must run before the dot-segments since `%2e` decodes to '.'.
+- Normalize the percent-encoding.
 
 ## Encoding
 
