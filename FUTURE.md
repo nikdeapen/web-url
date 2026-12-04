@@ -1,14 +1,29 @@
 # Future Work
 
+## Project
+
+- Decide the `no_std` + `alloc` feature layout before 1.0.
+    - Gating existing items behind a new feature after 1.0 is a breaking change.
+- Add a `CHANGELOG.md` file.
+- Tag the releases in git.
+- Add a CI job that tests with the latest & the minimal dependency versions.
+- Add a `cargo semver-checks` CI job after 1.0.
+
 ## URLs
 
 - Add support for user-info.
+    - Decide this before 1.0, since URLs that are rejected today would start to parse.
 
 ## Normalization
 
+- Decide each of these before 1.0, since they change which URLs are equal.
 - Elide ports for known protocols like http.
 - Normalize trailing dots in domain parsing: `example.com.`.
 - Normalize the percent-encoding; it must run before the dot-segments since `%2e` decodes to '.'.
+
+## Encoding
+
+- Add percent-encoding & decoding for the path segments & the query param names & values.
 
 ## Mutations
 
