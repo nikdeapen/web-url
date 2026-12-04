@@ -29,6 +29,9 @@ impl<'a> Path<'a> {
     //! Construction
 
     /// Creates a new path.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidPath] if the `path` is not valid.
     pub const fn new(path: &'a str) -> Result<Self, ParseError> {
         if Self::is_valid(path) {
             Ok(Self { path })

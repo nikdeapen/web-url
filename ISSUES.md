@@ -4,8 +4,6 @@
 
 - Decide the `address` plan before 1.0, since its types are in the public API.
     - `address` is at 0.24 with open breaking changes, like the `IPAddress` rename.
-- Add `# Errors` sections to the fallible public fns.
-- Fix the `# URLs` heading level in `NOTES.md`.
 
 ## Parse
 

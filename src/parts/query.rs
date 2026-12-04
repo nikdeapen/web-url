@@ -29,6 +29,9 @@ impl<'a> Query<'a> {
     //! Construction
 
     /// Creates a new query.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidQuery] if the `query` is not valid.
     pub const fn new(query: &'a str) -> Result<Self, ParseError> {
         if Self::is_valid(query) {
             Ok(Self { query })
