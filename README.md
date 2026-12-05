@@ -108,6 +108,12 @@ Decoded text that is not valid UTF-8 is a `ParseError::InvalidUtf8` error.
 
 The `decoded` mutations take plain text & percent-encode it as it is written to the URL:
 
+- `add_decoded_segment` adds a decoded segment to the end of the path. A '/' char in the segment is
+  written as `%2F`, so it stays in the segment.
+    - A path that ends with a '/' has an empty last segment, which the added segment replaces
+      (`/a/` + `b` -> `/a/b`).
+    - A `.` or `..` segment is a `ParseError::InvalidPathSegment` error. A dot-segment cannot be
+      escaped, since `%2e` is equivalent to a '.' char.
 - `add_decoded_param`, `remove_decoded_params`, & `replace_decoded_params` are the query parameter
   mutations for a decoded name & value. A parameter is matched by its decoded name, so `%61=1` is
   matched by the name `a`.
@@ -130,6 +136,9 @@ assert_eq!(param.decoded_value().unwrap().as_deref(), Some("rust & cargo"));
 
 let url = url.with_decoded_param("tag", Some("c++ & rust"));
 assert_eq!(url.query().unwrap().as_str(), "?q=rust+%26+cargo&tag=c%2B%2B%20%26%20rust");
+
+let url = url.with_decoded_segment("notes v2.txt").unwrap();
+assert_eq!(url.path().as_str(), "/my%20files/a%2Fb/notes%20v2.txt");
 ```
 
 ## Mutations
@@ -145,5 +154,5 @@ URLs can be mutated in place & every mutation keeps the URL normalized:
 
 The `with_scheme`, `with_host`, `with_port`, `with_path`, `with_query`, `with_fragment`,
 `with_param`, `without_params`, & `with_replaced_params` variants chain on owned URLs. The decoded
-mutations chain with `with_decoded_param`, `without_decoded_params`, &
+mutations chain with `with_decoded_segment`, `with_decoded_param`, `without_decoded_params`, &
 `with_replaced_decoded_params`.

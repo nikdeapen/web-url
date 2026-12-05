@@ -13,6 +13,8 @@
 - A reserved char is never decoded by the normalization, so `%2F` & '/' stay distinct in a path.
 - A '+' char is a space in a decoded query parameter, but not in a decoded path segment.
 - A space in decoded text is written as `%20`, which is a space in a path & in a query parameter.
+- A decoded `.` or `..` path segment cannot be written, since `%2e` is equivalent to a '.' char.
+- A segment added to a path that ends with a '/' replaces its empty last segment.
 
 ## Security
 

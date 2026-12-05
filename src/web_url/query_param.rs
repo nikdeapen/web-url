@@ -1,4 +1,4 @@
-use crate::web_url::WriteParam;
+use crate::web_url::{Part, WriteParam};
 use crate::{Query, QueryParam, QueryParams, WebUrl, parse};
 
 impl WebUrl {
@@ -87,18 +87,9 @@ impl WebUrl {
         };
 
         let added: usize = Self::push_param_len(param);
-        Self::check_len(self.url.len().saturating_add(added));
-        let at: usize = self.offsets.query_end as usize;
-        if at == self.url.len() {
-            // The URL has no fragment, so the param is appended in place without building a copy.
-            self.url.reserve(added);
-            Self::push_param(&mut self.url, separator, param);
-        } else {
-            let mut insert: String = String::with_capacity(added);
-            Self::push_param(&mut insert, separator, param);
-            self.url.insert_str(at, insert.as_str());
-        }
-        self.offsets.query_end = (at + added) as u32;
+        let at: usize = self.append_to(Part::Query, added, |url| {
+            Self::push_param(url, separator, param);
+        });
 
         if P::MAY_WRITE_LOWERCASE {
             parse::make_octets_uppercase(&mut self.url[at..at + added]);
