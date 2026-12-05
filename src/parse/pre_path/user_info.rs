@@ -42,6 +42,12 @@ mod tests {
             ("user:pass@host:8080", Err(UserInfoNotSupported)),
             ("a@b@host", Err(UserInfoNotSupported)),
             ("user@[::1]:80", Err(UserInfoNotSupported)),
+            // User info is reported even when it or the rest of the authority is not valid.
+            ("us er@host", Err(UserInfoNotSupported)),
+            ("user%zz@host", Err(UserInfoNotSupported)),
+            ("user@ho st", Err(UserInfoNotSupported)),
+            ("user@host:bad", Err(UserInfoNotSupported)),
+            ("user@", Err(UserInfoNotSupported)),
         ];
         for (authority, expected) in test_cases {
             let result: Result<(), ParseError> = check_no_user_info(authority);
