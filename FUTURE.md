@@ -25,5 +25,4 @@
 
 ## Testing
 
-- Add fuzz or property tests for the parse & normalize invariants.
-- Property-test `canonical_path_len` against `write_canonical_path`; they are different algorithms.
+- Add fuzz targets for the parse & normalize invariants, like the `address` crate has.
