@@ -9,6 +9,10 @@
 - Added `ParseError::InvalidPathSegment` for a decoded `.` or `..` segment, which cannot be escaped.
 - Added `WebUrl::join` to resolve a reference against a base URL by the RFC 3986 rules.
 
+### Other Changes
+
+- Documented that a `WebUrl` never holds user info, which parsing will keep rejecting.
+
 ## 0.12.0
 
 ### Breaking Changes: Parsing

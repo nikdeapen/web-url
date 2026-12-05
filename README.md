@@ -56,6 +56,17 @@ The accepted chars follow RFC 3986: the path accepts the `pchar` chars plus '/',
 fragment also accept '?'. A '%' char begins a percent-encoded octet & must be followed by two hex
 digits, so `%zz` is rejected.
 
+A URL never holds user info, like the `user:pass@` of `https://user:pass@example.com/`:
+
+- A URL with user info is a `ParseError::UserInfoNotSupported` error, in every form of it.
+- The user info is rejected rather than dropped, so credentials are never lost silently.
+- A parsed URL can be logged, compared, or used as a key without carrying a password.
+- [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.4) advises a recipient to treat
+  user info in an `http` URL as an error, since it can disguise the host
+  (`http://trusted.com@evil.com/`).
+
+This is a guarantee of the `WebUrl` type & parsing will keep rejecting user info.
+
 ## Normalization
 
 Parsed URLs are always normalized: the scheme & host are lowercased, an IP address host is rewritten

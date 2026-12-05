@@ -21,6 +21,9 @@
 
 ## Security
 
+- A `WebUrl` never holds user info, so it cannot carry credentials into a log or an error message.
+- User info is rejected rather than dropped, since dropping it would hide that it is gone.
+- Parsing will keep rejecting user info, since code can rely on the rejection as a safety check.
 - `InvalidUrlError` removes the user info from the URL in its `Debug` output.
 - The rest of the URL is still printed, so a secret in the path or query can leak.
 - Decoded text can have any char, like a '/' or a NUL, so it is not safe to use as a file name.

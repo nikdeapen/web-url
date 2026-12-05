@@ -141,6 +141,8 @@ mod tests {
             ("not a url", Err(InvalidScheme)),
             ("http:/host", Err(InvalidScheme)),
             ("http://user:pass@host/", Err(UserInfoNotSupported)),
+            ("http://trusted.com@evil.com/", Err(UserInfoNotSupported)),
+            ("http://user@ho st:bad/", Err(UserInfoNotSupported)),
             ("http://", Err(InvalidHost)),
             ("http://ho st/", Err(InvalidHost)),
             ("http://[::1/", Err(InvalidHost)),
