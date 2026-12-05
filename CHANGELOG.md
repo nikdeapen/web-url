@@ -1,0 +1,63 @@
+# Changelog
+
+## 0.12.0
+
+### Breaking Changes: Parsing
+
+- A host whose last label is all digits is rejected unless it is an IPv4 address, so `http://1.2.3/`
+  & `http://example.1/` are `InvalidHost` errors.
+- The percent-encoding of the path is normalized by the
+  [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2) rules, which changes the URLs
+  that are equal:
+    - The octet of an unreserved char is decoded (`%7Euser` -> `~user`).
+    - Any other octet has its hex digits uppercased (`%2f` -> `%2F`).
+    - A dot-segment that spells its dots as `%2e` is removed (`/a/%2e%2e/b` -> `/b`).
+- The octets of the query & fragment have their hex digits uppercased (`?q=%c3%a9` -> `?q=%C3%A9`).
+  No octet is decoded there.
+- A query parameter name matches in either letter case of the hex digits of its octets, so
+  `remove_params` & `replace_params` match `%2F` with the name `%2f`.
+
+### Breaking Changes: API
+
+- Renamed `Error` to `ParseError` & its `InvalidParam` variant to `InvalidQueryParam`.
+- Removed `Error::message`. The message is the `Display` output.
+- Renamed `Param` to `QueryParam` & changed its constructors:
+    - `new` & `new_unchecked` take the whole parameter, like `a=1`.
+    - `from_parts` & `from_parts_unchecked` take the name & the optional value.
+    - `from_str_unchecked` is removed.
+- Replaced `Path::iter_segments` with `Path::segments`, which returns `PathSegments`.
+- Replaced `Query::iter_params` with `Query::params`, which returns `QueryParams`.
+- Removed `PieceIterator` & `WebUrl::new_unchecked` from the public API.
+- Removed the `PartialEq` impls between strings & `WebUrl`, `Scheme`, `Path`, `Query`, `Fragment`,
+  & the parameter type. Compare with `as_str` instead.
+- Removed the `AsRef<str>` & `Borrow<str>` impls of `Scheme`, `Path`, `Query`, & `Fragment`.
+- Removed the `Default` impls of `Query` & `Fragment`.
+- Changed the `Debug` output of `WebUrl` & the component types to be quoted like a `str`.
+- Raised the `address` dependency from 0.20 to 0.24. Its types are part of the public API.
+- Set the minimum Rust version to 1.88.
+
+### Added
+
+- Added the percent-decoding accessors `Path::decoded_segments`, `QueryParam::decoded_name`,
+  `QueryParam::decoded_value`, & `Query::decoded_param`.
+- Added `ParseError::InvalidUtf8` for decoded text that is not valid UTF-8.
+- Added the query parameter mutations for plain text, which is percent-encoded as it is written:
+  `add_decoded_param`, `remove_decoded_params`, & `replace_decoded_params`, with their
+  `with_decoded_param`, `without_decoded_params`, & `with_replaced_decoded_params` variants.
+- Added `Query::param` to get the first parameter with a name.
+- Added `WebUrl::host_str` to get the host as it appears in the URL.
+- Added `Path::value` to get the path without its '/' prefix.
+- Added `TryFrom<&str>` for `WebUrl`.
+- Added `DoubleEndedIterator` & `FusedIterator` for the path segment & query parameter iterators.
+
+### Other Changes
+
+- Removed the user info from the URL in the `Debug` output of `InvalidUrlError`.
+- Made most of the `WebUrl` accessors `const`.
+- Checked the URL length before the URL is normalized, so `UrlTooLong` never allocates.
+- Reduced the copying in `add_param`, `remove_params`, `replace_params`, & `set_path`.
+- Added the `enc` dependency for the percent-encoding.
+
+## 0.11.0 & Earlier
+
+- These releases predate this file. Their changes are in the git history.
