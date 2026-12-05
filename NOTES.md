@@ -6,6 +6,8 @@
 - URL parts are not string-equal by design. This is to avoid confusion with `#frag` & `frag` etc.
 - An empty query is still a query: `/?` has one parameter with an empty name and a `None` value.
 - A `%2e` dot-segment is removed like a literal one. RFC 3986 defines `%2e` & '.' as equivalent.
+- The percent-encoding is only normalized in the path. The query & fragment are preserved exactly.
+- A reserved char is never decoded by the normalization, so `%2F` & '/' stay distinct in a path.
 - A '+' char is a space in a decoded query parameter, but not in a decoded path segment.
 - A space in decoded text is written as `%20`, which is a space in a path & in a query parameter.
 

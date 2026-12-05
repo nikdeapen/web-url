@@ -19,7 +19,9 @@
 - Decide each of these before 1.0, since they change which URLs are equal.
 - Elide ports for known protocols like http.
 - Normalize trailing dots in domain parsing: `example.com.`.
-- Normalize the percent-encoding.
+- Decide if the percent-encoding of the query & fragment is normalized like the path.
+    - A text fragment escapes a '-' char as `%2D`, so decoding it changes the fragment.
+    - A URL that is signed over its exact query string breaks when the query is rewritten.
 
 ## Encoding
 

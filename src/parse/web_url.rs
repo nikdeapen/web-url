@@ -99,6 +99,23 @@ mod tests {
                 "http://host/%2e%2e?%2e%2e#%2e%2e",
                 Ok("http://host/?%2e%2e#%2e%2e"),
             ),
+            // The octet of an unreserved char is decoded in the path.
+            ("http://host/%7Euser", Ok("http://host/~user")),
+            ("http://host/%7euser/%41%2d%5a", Ok("http://host/~user/A-Z")),
+            ("http://host/a%2eb/%2e%2e%2e", Ok("http://host/a.b/...")),
+            // Any other octet in the path has its hex digits uppercased.
+            (
+                "http://host/a%2fb/caf%c3%a9",
+                Ok("http://host/a%2Fb/caf%C3%A9"),
+            ),
+            ("http://host/a%2Fb%20c", Ok("http://host/a%2Fb%20c")),
+            ("http://host/%25%2541", Ok("http://host/%25%2541")),
+            ("HTTP://HOST:0080/%61/../%2f", Ok("http://host:80/%2F")),
+            (
+                "http://host/%7e%2f?%7e%2f#%7e%2f",
+                Ok("http://host/~%2F?%7e%2f#%7e%2f"),
+            ),
+            ("http://host?%7e%2f", Ok("http://host/?%7e%2f")),
             // The error names the most specific part that can be blamed.
             ("", Err(InvalidScheme)),
             ("no-scheme", Err(InvalidScheme)),
@@ -138,9 +155,35 @@ mod tests {
     }
 
     #[test]
+    fn equivalent() {
+        // The URLs are equal when they only differ in a way that is normalized.
+        let test_cases: &[(&str, &str, bool)] = &[
+            ("http://host/%7Euser", "http://host/~user", true),
+            ("http://host/%61%2D%5F", "http://host/a-_", true),
+            ("http://host/a%2fb", "http://host/a%2Fb", true),
+            ("http://host/a/%2e%2e/b", "http://host/b", true),
+            // A reserved char is not equivalent to its octet.
+            ("http://host/a%2Fb", "http://host/a/b", false),
+            ("http://host/a%3Fb", "http://host/a?b", false),
+            ("http://host/a%20b", "http://host/a+b", false),
+            // An octet is never decoded twice.
+            ("http://host/%2561", "http://host/%61", false),
+            // The query & fragment are compared exactly.
+            ("http://host/?%7e", "http://host/?~", false),
+            ("http://host/#%2f", "http://host/#%2F", false),
+        ];
+        for (a, b, expected) in test_cases {
+            let a: WebUrl = WebUrl::from_str(a).unwrap();
+            let b: WebUrl = WebUrl::from_str(b).unwrap();
+            assert_eq!(a == b, *expected, "a={} b={}", a, b);
+        }
+    }
+
+    #[test]
     fn round_trip() {
         let canonical: &[&str] = &[
             "http://host/",
+            "http://host/a%2Fb/~c%20d/...?%7e%2f#%7e%2f",
             "http://host//",
             "http://host/p?q#f",
             "http://host:8080/a/b?x=1&y=2#z",

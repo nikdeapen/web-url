@@ -35,7 +35,8 @@ impl Parts {
 
     /// Checks if the path must be rewritten to normalize the URL.
     ///
-    /// This is set when the parsed path has dot-segments, which always shorten it.
+    /// This is set when the parsed path has a dot-segment or the octet of an unreserved char.
+    /// Removing a dot-segment or decoding an octet always shortens the path.
     const fn needs_path_rewrite(self) -> bool {
         self.path_plus.path_len != self.path_plus.canonical_path_len
     }
@@ -50,14 +51,16 @@ impl Parts {
 
     /// Checks if the parsed URL string is already normalized, ignoring the letter case.
     ///
-    /// The letter case is excluded since it is normalized in place & never changes the length.
+    /// - The letter case is excluded since it is normalized in place & never changes the length.
+    /// - This includes the hex digits of the percent-encoded octets in the path.
     pub(crate) const fn is_normalized(self) -> bool {
         !self.needs_slash && !self.needs_rewrite()
     }
 
     /// Gets the length of the normalized URL string for a parsed URL of `len` chars.
     pub(crate) const fn normalized_len(self, len: usize) -> usize {
-        // The canonical path is never longer than the parsed path since it only drops dot-segments.
+        // The canonical path is never longer than the parsed path.
+        // It only drops dot-segments & decodes octets.
         let dropped: usize = self.path_plus.path_len - self.path_plus.canonical_path_len;
 
         ((len - self.pre_path.len()) - dropped)
@@ -96,6 +99,7 @@ impl Parts {
 ///
 /// The `parts` must have been parsed from `s`. The scheme & a domain host keep their letter case
 /// here; they are lowercased in place once the URL string is built.
+/// The hex digits of the octets in the path keep their letter case here in the same way.
 pub(crate) fn write_normalized(s: &str, parts: Parts, url: &mut String) {
     let pre_path: PrePath = parts.pre_path;
 
@@ -218,6 +222,13 @@ mod tests {
             ),
             // The scheme & a domain host keep their letter case; an IP host is written canonically.
             ("HTTP://HOST/P", "HTTP://HOST/P"),
+            // The octet of an unreserved char is decoded in the path; any other keeps its case.
+            ("http://host/%7euser/%41", "http://host/~user/A"),
+            ("http://host/a%2fb/%c3%A9", "http://host/a%2fb/%c3%A9"),
+            (
+                "http://host/%7e%2f?%7e%2f#%7e%2f",
+                "http://host/~%2f?%7e%2f#%7e%2f",
+            ),
             ("http://[::FFFF:1.2.3.4]/", "http://[::ffff:1.2.3.4]/"),
         ];
         for (input, expected) in test_cases {
@@ -253,6 +264,7 @@ mod tests {
             ("http://host/p?q#f", (4, 11, 11, 13, 15)),
             ("http://host", (4, 11, 11, 12, 12)),
             ("http://host:0080/a/../b?q", (4, 11, 14, 16, 18)),
+            ("http://host/%7Ea/%2e%2e/%62%2f?q", (4, 11, 11, 16, 18)),
             ("HTTP://[0:0:0:0:0:0:0:1]:80#f", (4, 12, 15, 16, 16)),
             ("s://127.0.0.1:/?", (1, 13, 13, 14, 15)),
         ];

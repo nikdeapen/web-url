@@ -11,6 +11,13 @@ use enc::{Encoder, StringEncoder};
 const ENCODER: PercentEncoder =
     PercentEncoder::new(HexEncoder::UPPER, SpecialSet::from_chars(b"-._~"));
 
+/// Checks if the char `c` is unreserved, so it is never percent-encoded.
+///
+/// This is spelled out rather than asked of the encoder, so the check is not a call into `enc`.
+pub(crate) const fn is_unreserved(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, b'-' | b'.' | b'_' | b'~')
+}
+
 /// Gets the length of the percent-encoded `text`.
 ///
 /// A length that overflows is `usize::MAX`, which is over the length limit of any URL.
@@ -30,7 +37,15 @@ pub(crate) fn push_percent_encoded(out: &mut String, text: &str) {
 #[cfg(test)]
 mod tests {
     use crate::parts::decode::{form_decode, percent_decode};
-    use crate::parts::encode::{percent_encoded_len, push_percent_encoded};
+    use crate::parts::encode::{ENCODER, is_unreserved, percent_encoded_len, push_percent_encoded};
+
+    #[test]
+    fn unreserved() {
+        // Every char is checked so the set cannot drift from the chars the encoder leaves alone.
+        for c in 0..=u8::MAX {
+            assert_eq!(is_unreserved(c), !ENCODER.needs_encoding(c), "c={}", c);
+        }
+    }
 
     #[test]
     fn percent_encode() {
