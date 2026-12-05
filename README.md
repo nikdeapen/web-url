@@ -60,10 +60,20 @@ digits, so `%zz` is rejected.
 
 Parsed URLs are always normalized: the scheme & host are lowercased, an IP address host is rewritten
 in the canonical `address` form (`[0:0:0:0:0:0:0:1]` -> `[::1]`), an empty port is dropped along
-with its ':', a port with leading zeros is rewritten, a URL parsed without a path gets the path '/',
-& the path dot-segments are removed (`/a/../b` -> `/b`). A dot-segment may spell its dots as `%2e`,
-so `/a/%2e%2e/b` is also `/b`. The query & fragment are preserved exactly. The percent-encoding is
-otherwise validated but not normalized, so `%7e` & `~` stay distinct.
+with its ':', a port with leading zeros is rewritten, & a URL parsed without a path gets the path
+'/'.
+
+The path is normalized by the [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2)
+rules:
+
+- The percent-encoded octet of an unreserved char is decoded (`%7Euser` -> `~user`). The unreserved
+  chars are the letters, the digits, & `-._~`.
+- Any other percent-encoded octet has its hex digits uppercased (`%2f` -> `%2F`). A reserved char is
+  never decoded, so `%2F` & '/' stay distinct.
+- The dot-segments are removed (`/a/../b` -> `/b`). A dot-segment may spell its dots as `%2e`, so
+  `/a/%2e%2e/b` is also `/b`.
+
+The query & fragment are preserved exactly, so `?%7e` & `?~` stay distinct.
 
 Parsing with `TryFrom<String>` reuses the allocation when the URL is already normalized & recovers
 the original string on error.

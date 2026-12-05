@@ -1,5 +1,6 @@
 use crate::WebUrl;
-use crate::parse::{CanonicalHost, Parts, PrePath};
+use crate::parse::{CanonicalHost, Parts, PrePath, make_octets_uppercase};
+use crate::web_url::{Offsets, Part};
 use address::IPAddress;
 
 /// Finalizes the web-based URL from the `parts`.
@@ -12,6 +13,11 @@ pub(crate) unsafe fn finalize_web_url(mut url: String, parts: Parts) -> WebUrl {
     let pre_path: PrePath = parts.pre_path;
     pre_path.make_lowercase(url.as_mut_str());
 
+    let offsets: Offsets = parts.offsets();
+    if parts.path_plus.path_has_lowercase_octet {
+        make_octets_uppercase(&mut url[offsets.range(Part::Path)]);
+    }
+
     let ip: Option<IPAddress> = pre_path.ip.as_ref().map(CanonicalHost::ip);
-    unsafe { WebUrl::new_unchecked(url, parts.offsets(), ip, pre_path.port) }
+    unsafe { WebUrl::new_unchecked(url, offsets, ip, pre_path.port) }
 }

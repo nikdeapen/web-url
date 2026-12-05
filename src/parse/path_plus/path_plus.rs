@@ -1,5 +1,5 @@
 use crate::ParseError;
-use crate::parse::{canonical_path_len, check_fragment, parse_path, parse_query};
+use crate::parse::{Octets, canonical_path_len, check_fragment, parse_path, parse_query};
 
 /// The parsing data for a web-based URL from the path to the end.
 #[must_use]
@@ -8,8 +8,11 @@ pub(crate) struct PathPlus {
     /// The length of the path including the '/'. (will be 1+)
     pub(crate) path_len: usize,
 
-    /// The length of the path without the dot-segments. (will be 1+)
+    /// The length of the canonical path. (will be 1+)
     pub(crate) canonical_path_len: usize,
+
+    /// Set when an octet in the path has a lowercase hex digit that must be made uppercase.
+    pub(crate) path_has_lowercase_octet: bool,
 
     /// The length of the query including the '?'. (will be 0+)
     pub(crate) query_len: usize,
@@ -21,10 +24,12 @@ pub(crate) struct PathPlus {
 pub(crate) fn parse_path_plus(path_plus: &str) -> Result<PathPlus, ParseError> {
     let (path, query_plus) = parse_path(path_plus)?;
     let path: &str = path.as_str();
+    let octets: Octets = Octets::of(path);
 
     Ok(PathPlus {
         path_len: path.len(),
-        canonical_path_len: canonical_path_len(path),
+        canonical_path_len: canonical_path_len(path, octets),
+        path_has_lowercase_octet: octets.has_lowercase,
         ..parse_query_plus(query_plus)?
     })
 }
@@ -45,6 +50,7 @@ pub(crate) fn parse_query_plus(query_plus: &str) -> Result<PathPlus, ParseError>
     Ok(PathPlus {
         path_len: 1,
         canonical_path_len: 1,
+        path_has_lowercase_octet: false,
         query_len,
     })
 }
@@ -60,6 +66,7 @@ mod tests {
         PathPlus {
             path_len,
             canonical_path_len: path_len,
+            path_has_lowercase_octet: false,
             query_len,
         }
     }

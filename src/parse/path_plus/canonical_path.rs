@@ -1,14 +1,22 @@
-use crate::parse::DotSegment;
+use crate::parse::{DotSegment, Octets, decoded_unreserved_len, write_decoded_unreserved};
 
-/// Gets the length of the `path` with the dot-segments removed.
+/// Gets the length of the canonical form of the `path`.
 ///
-/// The `path` must be valid, so it starts with a '/'.
+/// - The dot-segments are removed.
+/// - The octets of the unreserved chars are decoded.
+///
+/// - The `path` must be valid, so it starts with a '/'.
+/// - The `octets` must be the octets of the `path`.
 ///
 /// # RFC 3986
-/// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4>
-pub(crate) fn canonical_path_len(path: &str) -> usize {
-    if !may_have_dot_segment(path) {
-        return path.len();
+/// <https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2>
+pub(crate) fn canonical_path_len(path: &str, octets: Octets) -> usize {
+    debug_assert!(Octets::of(path) == octets);
+
+    // A dot spelled `%2e` is the octet of an unreserved char.
+    let has_unreserved: bool = octets.unreserved != 0;
+    if !may_have_dot_segment(path, has_unreserved) {
+        return path.len() - 2 * octets.unreserved;
     }
 
     // The segments are scanned in reverse so the segments a ".." removes are known without a stack:
@@ -22,6 +30,10 @@ pub(crate) fn canonical_path_len(path: &str) -> usize {
             None => {
                 if skip != 0 {
                     skip -= 1;
+                } else if has_unreserved {
+                    // The segment is sized with its own fn rather than with `Octets::of`.
+                    // A call to that here measured slower for the URLs that never get here.
+                    len += 1 + decoded_unreserved_len(segment);
                 } else {
                     len += 1 + segment.len();
                 }
@@ -32,15 +44,19 @@ pub(crate) fn canonical_path_len(path: &str) -> usize {
     len + (ends_with_dot_segment(path) as usize)
 }
 
-/// Writes the `path` to `url` with the dot-segments removed.
+/// Writes the canonical form of the `path` to `url`.
+///
+/// - The dot-segments are removed.
+/// - The octets of the unreserved chars are decoded.
+/// - The other octets keep their letter case, which is normalized in place with the URL built.
 ///
 /// The `path` must be valid, so it starts with a '/'.
 ///
 /// # RFC 3986
-/// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4>
+/// <https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2>
 pub(crate) fn write_canonical_path(path: &str, url: &mut String) {
-    if !may_have_dot_segment(path) {
-        url.push_str(path);
+    if !may_have_dot_segment(path, path.contains('%')) {
+        write_decoded_unreserved(path, url);
         return;
     }
 
@@ -58,7 +74,7 @@ pub(crate) fn write_canonical_path(path: &str, url: &mut String) {
             }
             None => {
                 url.push('/');
-                url.push_str(segment);
+                write_decoded_unreserved(segment, url);
             }
         }
     }
@@ -71,9 +87,9 @@ pub(crate) fn write_canonical_path(path: &str, url: &mut String) {
 /// Checks if the `path` may have a dot-segment.
 ///
 /// A dot-segment always follows a '/' & starts with a dot.
-/// The '%' char is searched for first since most paths have none, which skips the `%2e` searches.
-fn may_have_dot_segment(path: &str) -> bool {
-    path.contains("/.") || (path.contains('%') && (path.contains("/%2e") || path.contains("/%2E")))
+/// The `%2e` searches are skipped when the `path` has no octet to find, as most do not.
+fn may_have_dot_segment(path: &str, has_octet: bool) -> bool {
+    path.contains("/.") || (has_octet && (path.contains("/%2e") || path.contains("/%2E")))
 }
 
 /// Checks if the last segment of the `path` is a dot-segment.
@@ -86,7 +102,7 @@ fn ends_with_dot_segment(path: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::parse::{canonical_path_len, write_canonical_path};
+    use crate::parse::{Octets, canonical_path_len, write_canonical_path};
 
     #[test]
     fn canonical_path() {
@@ -131,14 +147,29 @@ mod tests {
             ("/a/b/%2E./c", "/a/c"),
             ("/%2e%2e/%2e%2e/a", "/a"),
             // Only a whole segment is a dot-segment, however its dots are spelled.
-            ("/%2ea", "/%2ea"),
-            ("/a%2e", "/a%2e"),
-            ("/..%2e", "/..%2e"),
-            ("/%2e%2e%2e/a", "/%2e%2e%2e/a"),
-            // Any other escape is ordinary text.
+            ("/%2ea", "/.a"),
+            ("/a%2e", "/a."),
+            ("/..%2e", "/..."),
+            ("/%2e%2e%2e/a", "/.../a"),
+            ("/a/%2e%2e%2e/..", "/a/"),
+            // The octet of an unreserved char is the char itself.
+            ("/%7Euser", "/~user"),
+            ("/%7euser/%41%62%63", "/~user/Abc"),
+            ("/a%2Db%5Fc", "/a-b_c"),
+            // Any other octet is kept as it is.
+            ("/%20", "/%20"),
             ("/%2f/a", "/%2f/a"),
+            ("/caf%c3%A9", "/caf%c3%A9"),
             ("/a/%20/..", "/a/"),
+            // An encoded '/' char never becomes a segment separator.
+            ("/a%2fb/..", "/"),
+            ("/a%2F../b", "/a%2F../b"),
+            // An octet is never decoded twice.
             ("/%252e%252e/a", "/%252e%252e/a"),
+            ("/%2541", "/%2541"),
+            // The octets are made canonical in the segments that are kept.
+            ("/%61/./%62/../%63", "/a/c"),
+            ("/%7e/%2e%2e/%7e%2f", "/~%2f"),
         ];
         for (path, expected) in test_cases {
             let mut result: String = String::new();
@@ -146,7 +177,8 @@ mod tests {
             assert_eq!(result, *expected, "path={}", path);
 
             // The length must match what is written exactly; it sizes the URL allocation.
-            assert_eq!(canonical_path_len(path), result.len(), "path={}", path);
+            let len: usize = canonical_path_len(path, Octets::of(path));
+            assert_eq!(len, result.len(), "path={}", path);
 
             // The canonical path is the canonical form, so canonicalizing it again must not change
             // it.

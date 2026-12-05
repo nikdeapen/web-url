@@ -1,5 +1,7 @@
+use crate::parse::Octets;
 use crate::web_url::Part;
 use crate::{Path, WebUrl, parse};
+use std::ops::Range;
 
 impl WebUrl {
     //! Path
@@ -11,7 +13,7 @@ impl WebUrl {
 
     /// Gets the path string.
     ///
-    /// This will be a valid path starting with a '/' & having no dot-segments.
+    /// This will be a valid path starting with a '/' in its canonical form.
     const fn path_str(&self) -> &str {
         let start: usize = self.offsets.port_end as usize;
         let end: usize = self.offsets.path_end as usize;
@@ -22,16 +24,20 @@ impl WebUrl {
 impl WebUrl {
     //! Path Mutation
 
-    /// Sets the `path`. (the dot-segments are removed)
+    /// Sets the `path`.
+    ///
+    /// The path is written in its canonical form:
+    /// - The dot-segments are removed.
+    /// - The octet of an unreserved char is decoded & any other has uppercase hex digits.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn set_path(&mut self, path: Path) {
-        // The path is written with the dot-segments removed, which is the normalized form. Removing
-        // a dot-segment always shortens the path, so a path already of its canonical length has
-        // none & is spliced in directly without building a copy.
+        // Removing a dot-segment or decoding an octet always shortens the path.
+        // A path already of its canonical length is spliced in directly without building a copy.
         let path: &str = path.as_str();
-        let canonical_len: usize = parse::canonical_path_len(path);
+        let octets: Octets = Octets::of(path);
+        let canonical_len: usize = parse::canonical_path_len(path, octets);
         let mut canonical: String = String::new();
         let insert: &str = if canonical_len == path.len() {
             path
@@ -43,10 +49,16 @@ impl WebUrl {
 
         self.splice(Part::Path, insert);
 
+        // The letter case of the hex digits never changes the length, so it is set in place.
+        if octets.has_lowercase {
+            let path: Range<usize> = self.offsets.range(Part::Path);
+            parse::make_octets_uppercase(&mut self.url[path]);
+        }
+
         debug_assert!(self.is_consistent());
     }
 
-    /// Sets the `path`. (the dot-segments are removed)
+    /// Sets the `path`, which is written in its canonical form.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`.
@@ -72,7 +84,7 @@ mod tests {
 
     #[test]
     fn set_path() {
-        // The path is normalized as it is set, so the dot-segments never reach the URL.
+        // The path is normalized as it is set, so only a canonical path reaches the URL.
         let test_cases: &[(&str, &str, &str)] = &[
             ("http://host/old?q#f", "/new", "http://host/new?q#f"),
             ("http://host/old", "/", "http://host/"),
@@ -83,6 +95,15 @@ mod tests {
             ("http://host/", "/..", "http://host/"),
             ("http://host/", "/a/%2e%2e/b", "http://host/b"),
             ("http://host/", "/a/%2E", "http://host/a/"),
+            // The percent-encoding is normalized as the path is set.
+            ("http://host/", "/%7Euser/%41", "http://host/~user/A"),
+            ("http://host/", "/a%2fb", "http://host/a%2Fb"),
+            ("http://host/", "/a%2Fb%20c", "http://host/a%2Fb%20c"),
+            (
+                "http://host/old?%7e#%2f",
+                "/a%2fb/%2e%2e/%63%2f",
+                "http://host/c%2F?%7e#%2f",
+            ),
             ("http://host:8080/old?q", "/new", "http://host:8080/new?q"),
         ];
         for (input, path, expected) in test_cases {

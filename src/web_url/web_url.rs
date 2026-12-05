@@ -48,8 +48,9 @@ impl WebUrl {
     /// # Safety
     /// The `url` must be a normalized web-based URL & every other parameter must describe it:
     /// - The `url` parses & is already normalized. The scheme & host are lowercase, an IP address
-    ///   host is in its canonical form, the path is present, starts with a '/', & has no
-    ///   dot-segments, an empty port is absent along with its ':', & the port has no leading zeros.
+    ///   host is in its canonical form, the path is present, starts with a '/', & is in its
+    ///   canonical form, an empty port is absent along with its ':', & the port has no leading
+    ///   zeros.
     /// - The `offsets` are non-decreasing & the last is within the `url`:
     ///   `scheme_len <= host_end <= port_end <= path_end <= query_end <= url.len()`.
     /// - The `ip` is the parsed host when the host is an IP address & `None` when it is a domain.
@@ -105,6 +106,11 @@ impl WebUrl {
             .bytes()
             .any(|c| c.is_ascii_uppercase())
         {
+            return false;
+        }
+
+        // The hex digits of the octets in the path must already be uppercase.
+        if parts.path_plus.path_has_lowercase_octet {
             return false;
         }
 
