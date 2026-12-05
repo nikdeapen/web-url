@@ -104,6 +104,80 @@ fn ends_with_dot_segment(path: &str) -> bool {
 mod tests {
     use crate::parse::{Octets, canonical_path_len, write_canonical_path};
 
+    /// The segments of the generated paths.
+    ///
+    /// - A dot-segment in each of its spellings, with the segments that only look like one.
+    /// - The octet of an unreserved char, which is decoded, & of a reserved char, which is kept.
+    const SEGMENTS: &[&str] = &[
+        "", "a", ".", "..", "%2e", "%2E%2e", "...", "%2ea", "%41", "%2f",
+    ];
+
+    /// Calls `check` with every path that adds up to `depth` of the segments to the `path`.
+    fn for_each_path(path: &mut String, depth: usize, check: &mut impl FnMut(&str)) {
+        if depth == 0 {
+            return;
+        }
+        for segment in SEGMENTS {
+            let len: usize = path.len();
+            path.push('/');
+            path.push_str(segment);
+            check(path.as_str());
+            for_each_path(path, depth - 1, check);
+            path.truncate(len);
+        }
+    }
+
+    /// Decodes the octets of the unreserved chars of the `path`, one octet at a time.
+    ///
+    /// # RFC 3986
+    /// <https://www.rfc-editor.org/rfc/rfc3986#section-2.3>
+    fn decode_unreserved(path: &str) -> String {
+        let mut decoded: String = String::default();
+        let mut rest: &str = path;
+        while let Some(index) = rest.find('%') {
+            let (before, after) = rest.split_at(index);
+            let (octet, after) = after.split_at(3);
+            let c: char = u8::from_str_radix(&octet[1..], 16).unwrap() as char;
+            decoded.push_str(before);
+            if c.is_ascii_alphanumeric() || "-._~".contains(c) {
+                decoded.push(c);
+            } else {
+                decoded.push_str(octet);
+            }
+            rest = after;
+        }
+        decoded + rest
+    }
+
+    /// Removes the dot-segments of the `path` with the algorithm of the RFC, step by step.
+    ///
+    /// The steps for a relative path are left out, since the `path` starts with a '/'.
+    ///
+    /// # RFC 3986
+    /// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4>
+    fn remove_dot_segments(path: &str) -> String {
+        let mut input: &str = path;
+        let mut output: String = String::default();
+        while !input.is_empty() {
+            if input.starts_with("/./") {
+                input = &input[2..];
+            } else if input == "/." {
+                input = "/";
+            } else if input.starts_with("/../") {
+                input = &input[3..];
+                output.truncate(output.rfind('/').unwrap_or(0));
+            } else if input == "/.." {
+                input = "/";
+                output.truncate(output.rfind('/').unwrap_or(0));
+            } else {
+                let end: usize = input[1..].find('/').map_or(input.len(), |index| index + 1);
+                output.push_str(&input[..end]);
+                input = &input[end..];
+            }
+        }
+        output
+    }
+
     #[test]
     fn canonical_path() {
         let test_cases: &[(&str, &str)] = &[
@@ -193,5 +267,27 @@ mod tests {
         let mut result: String = String::from("https://host");
         write_canonical_path("/a/../../b", &mut result);
         assert_eq!(result, "https://host/b");
+    }
+
+    #[test]
+    fn canonical_path_generated() {
+        for_each_path(&mut String::default(), 5, &mut |path| {
+            // The octets are decoded first, so a dot spelled `%2e` is removed as a dot.
+            let expected: String = remove_dot_segments(decode_unreserved(path).as_str());
+
+            // The path is written after a URL start, which a ".." segment must never reach into.
+            let mut result: String = String::from("s://h");
+            write_canonical_path(path, &mut result);
+            assert_eq!(result[5..], expected, "path={}", path);
+
+            // The length is found with another algorithm, which must agree with the written path.
+            let len: usize = canonical_path_len(path, Octets::of(path));
+            assert_eq!(len, expected.len(), "path={}", path);
+
+            // The canonical path is the canonical form, so it must not change again.
+            let mut again: String = String::default();
+            write_canonical_path(expected.as_str(), &mut again);
+            assert_eq!(again, expected, "path={}", path);
+        });
     }
 }
