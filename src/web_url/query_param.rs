@@ -1,3 +1,4 @@
+use crate::web_url::WriteParam;
 use crate::{Query, QueryParam, QueryParams, WebUrl};
 
 impl WebUrl {
@@ -10,27 +11,7 @@ impl WebUrl {
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn add_param(&mut self, param: QueryParam) {
-        let separator: char = if self.offsets.path_end == self.offsets.query_end {
-            '?'
-        } else {
-            '&'
-        };
-
-        let added: usize = Self::push_param_len(param);
-        Self::check_len(self.url.len() + added);
-        let at: usize = self.offsets.query_end as usize;
-        if at == self.url.len() {
-            // The URL has no fragment, so the param is appended in place without building a copy.
-            self.url.reserve(added);
-            Self::push_param(&mut self.url, separator, param);
-        } else {
-            let mut insert: String = String::with_capacity(added);
-            Self::push_param(&mut insert, separator, param);
-            self.url.insert_str(at, insert.as_str());
-        }
-        self.offsets.query_end = (at + added) as u32;
-
-        debug_assert!(self.is_consistent());
+        self.append_param(param);
     }
 
     /// Adds the query `param`.
@@ -46,7 +27,7 @@ impl WebUrl {
     ///
     /// Removing every param removes the query along with its '?'.
     pub fn remove_params(&mut self, name: &str) -> usize {
-        self.rebuild_query(name, None)
+        self.rebuild_query(|param| param.name() == name, None::<QueryParam>)
     }
 
     /// Removes every query param with the `name`.
@@ -63,7 +44,8 @@ impl WebUrl {
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn replace_params(&mut self, param: QueryParam) -> usize {
-        let replaced: usize = self.rebuild_query(param.name(), Some(param));
+        let name: &str = param.name();
+        let replaced: usize = self.rebuild_query(|other| other.name() == name, Some(param));
         if replaced == 0 {
             self.add_param(param);
         }
@@ -78,38 +60,85 @@ impl WebUrl {
         self.replace_params(param);
         self
     }
+}
 
-    /// Removes every query param with the `name`, putting the `replacement` in place of the first,
-    /// & gets the number of params with the `name`.
+impl WebUrl {
+    //! Query Param Writing
+    //!
+    //! A written param is either a [QueryParam] or decoded text that is encoded as it is written.
+
+    /// Appends the `param` to the query.
     ///
-    /// The query is left untouched when no param has the `name`.
+    /// A query that is just a '?' is still one empty param, so the `param` is appended after a '&'.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
-    fn rebuild_query(&mut self, name: &str, replacement: Option<QueryParam>) -> usize {
+    pub(in crate::web_url) fn append_param<P: WriteParam>(&mut self, param: P) {
+        let separator: char = if self.offsets.path_end == self.offsets.query_end {
+            '?'
+        } else {
+            '&'
+        };
+
+        let added: usize = Self::push_param_len(param);
+        Self::check_len(self.url.len().saturating_add(added));
+        let at: usize = self.offsets.query_end as usize;
+        if at == self.url.len() {
+            // The URL has no fragment, so the param is appended in place without building a copy.
+            self.url.reserve(added);
+            Self::push_param(&mut self.url, separator, param);
+        } else {
+            let mut insert: String = String::with_capacity(added);
+            Self::push_param(&mut insert, separator, param);
+            self.url.insert_str(at, insert.as_str());
+        }
+        self.offsets.query_end = (at + added) as u32;
+
+        debug_assert!(self.is_consistent());
+    }
+
+    /// Removes every query param that `is_match`, putting the `replacement` in place of the first.
+    ///
+    /// - The number of matched params is returned.
+    /// - The query is left untouched when no param matches.
+    ///
+    /// # Panics
+    /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
+    pub(in crate::web_url) fn rebuild_query<M, P>(
+        &mut self,
+        is_match: M,
+        replacement: Option<P>,
+    ) -> usize
+    where
+        M: Fn(QueryParam) -> bool,
+        P: WriteParam,
+    {
         let Some(query) = self.query() else {
             return 0;
         };
         let mut params: QueryParams = query.params();
-        let Some(kept_len) = Self::skip_to_param(&mut params, name) else {
+        let Some(kept_len) = Self::skip_to_param(&mut params, &is_match) else {
             return 0;
         };
 
-        // The query is rebuilt in one pass, starting only once a param has the `name`.
+        // The query is rebuilt in one pass, starting only once a param matches.
         let mut rebuilt: String = Self::start_rebuilt_query(query, kept_len, replacement);
-        let matched: usize = 1 + Self::push_params_without(&mut rebuilt, params, name);
+        let matched: usize = 1 + Self::push_params_without(&mut rebuilt, params, &is_match);
         self.set_query_str(rebuilt.as_str());
         matched
     }
 
-    /// Advances the `params` past the first param with the `name` & gets the length before it.
+    /// Advances the `params` past the first param that `is_match` & gets the length before it.
     ///
     /// Each param before it spans `push_param_len` bytes, counting its '?' or '&' separator.
-    /// The length is `None` when no param has the `name`.
-    fn skip_to_param(params: &mut QueryParams, name: &str) -> Option<usize> {
+    /// The length is `None` when no param matches.
+    fn skip_to_param<M>(params: &mut QueryParams, is_match: M) -> Option<usize>
+    where
+        M: Fn(QueryParam) -> bool,
+    {
         let mut len: usize = 0;
         for param in params {
-            if param.name() == name {
+            if is_match(param) {
                 return Some(len);
             }
             len += Self::push_param_len(param);
@@ -121,12 +150,19 @@ impl WebUrl {
     ///
     /// The params before the first match are unchanged, so they are copied whole.
     /// The capacity fits the rest of the `query` too, so the string never grows.
-    fn start_rebuilt_query(
+    ///
+    /// # Panics
+    /// Panics if the `replacement` alone would exceed `WebUrl::MAX_LEN`.
+    fn start_rebuilt_query<P: WriteParam>(
         query: Query,
         kept_len: usize,
-        replacement: Option<QueryParam>,
+        replacement: Option<P>,
     ) -> String {
-        let max_len: usize = query.as_str().len() + replacement.map_or(0, Self::push_param_len);
+        // The replacement is checked before the query is allocated, since its length is unbounded.
+        let replacement_len: usize = replacement.map_or(0, Self::push_param_len);
+        Self::check_len(replacement_len);
+
+        let max_len: usize = query.as_str().len().saturating_add(replacement_len);
         let mut rebuilt: String = String::with_capacity(max_len);
         rebuilt.push_str(&query.as_str()[..kept_len]);
         if let Some(replacement) = replacement {
@@ -135,11 +171,14 @@ impl WebUrl {
         rebuilt
     }
 
-    /// Appends the `params` without the `name` to the `query` & gets the number with the `name`.
-    fn push_params_without(query: &mut String, params: QueryParams, name: &str) -> usize {
+    /// Appends the `params` that are not an `is_match` to the `query` & gets the number that are.
+    fn push_params_without<M>(query: &mut String, params: QueryParams, is_match: M) -> usize
+    where
+        M: Fn(QueryParam) -> bool,
+    {
         let mut matched: usize = 0;
         for param in params {
-            if param.name() == name {
+            if is_match(param) {
                 matched += 1;
             } else {
                 Self::push_query_param(query, param);
@@ -152,24 +191,22 @@ impl WebUrl {
     ///
     /// This is the only place a param is spelled out, so `push_param_len` must match what it
     /// writes.
-    fn push_param(out: &mut String, separator: char, param: QueryParam) {
+    fn push_param<P: WriteParam>(out: &mut String, separator: char, param: P) {
         out.push(separator);
-        out.push_str(param.name());
-        if let Some(value) = param.value() {
-            out.push('=');
-            out.push_str(value);
-        }
+        param.write(out);
     }
 
     /// Gets the number of bytes `push_param` appends for the `param`. (including its separator)
-    fn push_param_len(param: QueryParam) -> usize {
-        1 + param.name().len() + param.value().map(|v| 1 + v.len()).unwrap_or(0)
+    ///
+    /// A length that overflows is `usize::MAX`, which is over the length limit of any URL.
+    fn push_param_len<P: WriteParam>(param: P) -> usize {
+        param.written_len().saturating_add(1)
     }
 
     /// Appends the `param` to the `query` string being rebuilt, with its separator.
     ///
     /// The '?' separator is used when the `query` is empty, otherwise the '&' separator is used.
-    fn push_query_param(query: &mut String, param: QueryParam) {
+    fn push_query_param<P: WriteParam>(query: &mut String, param: P) {
         Self::push_param(query, if query.is_empty() { '?' } else { '&' }, param);
     }
 }

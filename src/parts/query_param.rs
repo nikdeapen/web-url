@@ -156,6 +156,13 @@ impl<'a> QueryParam<'a> {
     pub fn decoded_value(self) -> Result<Option<Cow<'a, str>>, ParseError> {
         self.value.map(form_decode).transpose()
     }
+
+    /// Checks if the decoded name is the `name`.
+    ///
+    /// A name that does not decode to valid UTF-8 is never the `name`.
+    pub(crate) fn is_decoded_name(self, name: &str) -> bool {
+        self.decoded_name().is_ok_and(|decoded| decoded == name)
+    }
 }
 
 impl<'a> QueryParam<'a> {
