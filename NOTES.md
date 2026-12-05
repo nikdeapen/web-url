@@ -15,6 +15,9 @@
 - A space in decoded text is written as `%20`, which is a space in a path & in a query parameter.
 - A decoded `.` or `..` path segment cannot be written, since `%2e` is equivalent to a '.' char.
 - A segment added to a path that ends with a '/' replaces its empty last segment.
+- A reference is resolved strictly: `http:x` is a URL with no authority, not a relative path.
+- A relative path with a ':' char in its first segment must start with `./`, like `./a:b`.
+- A resolved reference never keeps the fragment of the base URL.
 
 ## Security
 

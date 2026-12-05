@@ -18,10 +18,6 @@
 - Elide ports for known protocols like http.
 - Normalize trailing dots in domain parsing: `example.com.`.
 
-## Mutations
-
-- Add RFC 3986 reference resolution for joining a relative reference onto a base URL.
-
 ## Serialization
 
 - Add a `parse(&[u8])` entry point like the `address` types; URLs are ASCII, so no UTF-8 pass.
