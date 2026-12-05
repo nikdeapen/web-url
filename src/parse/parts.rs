@@ -52,7 +52,7 @@ impl Parts {
     /// Checks if the parsed URL string is already normalized, ignoring the letter case.
     ///
     /// - The letter case is excluded since it is normalized in place & never changes the length.
-    /// - This includes the hex digits of the percent-encoded octets in the path.
+    /// - This includes the hex digits of the percent-encoded octets.
     pub(crate) const fn is_normalized(self) -> bool {
         !self.needs_slash && !self.needs_rewrite()
     }
@@ -99,7 +99,7 @@ impl Parts {
 ///
 /// The `parts` must have been parsed from `s`. The scheme & a domain host keep their letter case
 /// here; they are lowercased in place once the URL string is built.
-/// The hex digits of the octets in the path keep their letter case here in the same way.
+/// The hex digits of the percent-encoded octets keep their letter case here in the same way.
 pub(crate) fn write_normalized(s: &str, parts: Parts, url: &mut String) {
     let pre_path: PrePath = parts.pre_path;
 

@@ -1,12 +1,16 @@
 use crate::web_url::WriteParam;
-use crate::{Query, QueryParam, QueryParams, WebUrl};
+use crate::{Query, QueryParam, QueryParams, WebUrl, parse};
 
 impl WebUrl {
     //! Query Param Mutation
+    //!
+    //! - The hex digits of the percent-encoded octets of a written param are made uppercase.
+    //! - A name is matched as it appears, with those hex digits matching in either letter case.
 
     /// Adds the query `param`.
     ///
-    /// A query that is just a '?' is still one empty param, so the `param` is appended after a '&'.
+    /// - A query that is just a '?' is still one empty param, so the `param` follows a '&'.
+    /// - The hex digits of the percent-encoded octets of the `param` are made uppercase.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
@@ -25,9 +29,10 @@ impl WebUrl {
 
     /// Removes every query param with the `name` & gets the number of removed params.
     ///
-    /// Removing every param removes the query along with its '?'.
+    /// - Removing every param removes the query along with its '?'.
+    /// - The hex digits of a percent-encoded octet in the `name` match in either letter case.
     pub fn remove_params(&mut self, name: &str) -> usize {
-        self.rebuild_query(|param| param.name() == name, None::<QueryParam>)
+        self.rebuild_query(|param| param.is_name(name), None::<QueryParam>)
     }
 
     /// Removes every query param with the `name`.
@@ -38,14 +43,15 @@ impl WebUrl {
 
     /// Replaces every query param named like the `param` & gets the number of replaced params.
     ///
-    /// The first param with the name keeps its position & the rest are removed. When no param has
-    /// the name the `param` is appended as with `add_param`.
+    /// - The first param with the name keeps its position & the rest are removed.
+    /// - When no param has the name the `param` is appended as with `add_param`.
+    /// - The hex digits of a percent-encoded octet in the name match in either letter case.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn replace_params(&mut self, param: QueryParam) -> usize {
         let name: &str = param.name();
-        let replaced: usize = self.rebuild_query(|other| other.name() == name, Some(param));
+        let replaced: usize = self.rebuild_query(|other| other.is_name(name), Some(param));
         if replaced == 0 {
             self.add_param(param);
         }
@@ -93,6 +99,10 @@ impl WebUrl {
             self.url.insert_str(at, insert.as_str());
         }
         self.offsets.query_end = (at + added) as u32;
+
+        if P::MAY_WRITE_LOWERCASE {
+            parse::make_octets_uppercase(&mut self.url[at..at + added]);
+        }
 
         debug_assert!(self.is_consistent());
     }
@@ -149,6 +159,7 @@ impl WebUrl {
     /// Starts the rebuilt query with the first `kept_len` bytes of the `query` & the `replacement`.
     ///
     /// The params before the first match are unchanged, so they are copied whole.
+    /// The `replacement` is the only new text, so it alone has its octets made uppercase.
     /// The capacity fits the rest of the `query` too, so the string never grows.
     ///
     /// # Panics
@@ -167,6 +178,9 @@ impl WebUrl {
         rebuilt.push_str(&query.as_str()[..kept_len]);
         if let Some(replacement) = replacement {
             Self::push_query_param(&mut rebuilt, replacement);
+            if P::MAY_WRITE_LOWERCASE {
+                parse::make_octets_uppercase(&mut rebuilt[kept_len..]);
+            }
         }
         rebuilt
     }
@@ -238,6 +252,14 @@ mod tests {
                 "empty=",
                 "https://host/p?flag&empty=",
             ),
+            // The hex digits of an octet are made uppercase & no octet is decoded.
+            ("https://host/p", "%7e=%2f", "https://host/p?%7E=%2F"),
+            (
+                "https://host/p?b=2#%2F",
+                "a=%c3%a9",
+                "https://host/p?b=2&a=%C3%A9#%2F",
+            ),
+            ("https://host/p", "a=%25af", "https://host/p?a=%25af"),
         ];
         for (input, param, expected) in test_cases {
             let mut url: WebUrl = WebUrl::from_str(input).unwrap();
@@ -278,6 +300,23 @@ mod tests {
             ("https://host/p?", "", 1, "https://host/p"),
             ("https://host/p?&", "", 2, "https://host/p"),
             ("https://host/p?&a=1", "", 1, "https://host/p?a=1"),
+            // The hex digits of an octet in the name match in either letter case.
+            (
+                "https://host/p?%c3%a9=1&b=2",
+                "%c3%a9",
+                1,
+                "https://host/p?b=2",
+            ),
+            (
+                "https://host/p?%C3%A9=1&b=2",
+                "%c3%A9",
+                1,
+                "https://host/p?b=2",
+            ),
+            // The other letters do not, & an octet is never decoded.
+            ("https://host/p?A=1", "a", 0, "https://host/p?A=1"),
+            ("https://host/p?%7E=1", "~", 0, "https://host/p?%7E=1"),
+            ("https://host/p?~=1", "%7E", 0, "https://host/p?~=1"),
         ];
         for (input, name, removed, expected) in test_cases {
             let mut url: WebUrl = WebUrl::from_str(input).unwrap();
@@ -328,6 +367,36 @@ mod tests {
             // A query that is just a '?' is still one empty param.
             ("https://host/p?", "a=9", 0, "https://host/p?&a=9"),
             ("https://host/p?", "", 1, "https://host/p?"),
+            // The hex digits of an octet are made uppercase & no octet is decoded.
+            (
+                "https://host/p?a=1&b=2",
+                "a=%2f%7e",
+                1,
+                "https://host/p?a=%2F%7E&b=2",
+            ),
+            (
+                "https://host/p?b=2",
+                "a=%2f%7e",
+                0,
+                "https://host/p?b=2&a=%2F%7E",
+            ),
+            // The hex digits of an octet in the name match in either letter case.
+            ("https://host/p?%2F=1", "%2F=9", 1, "https://host/p?%2F=9"),
+            ("https://host/p?%2F=1", "%2f=9", 1, "https://host/p?%2F=9"),
+            (
+                "https://host/p?a=1&%c3%a9=2",
+                "%C3%a9",
+                1,
+                "https://host/p?a=1&%C3%A9",
+            ),
+            // The other letters do not, & an octet is never decoded.
+            (
+                "https://host/p?A%2F=1",
+                "a%2F=9",
+                0,
+                "https://host/p?A%2F=1&a%2F=9",
+            ),
+            ("https://host/p?%7E=1", "~=9", 0, "https://host/p?%7E=1&~=9"),
         ];
         for (input, param, replaced, expected) in test_cases {
             let mut url: WebUrl = WebUrl::from_str(input).unwrap();
@@ -341,6 +410,19 @@ mod tests {
             );
             assert_eq!(url.as_str(), *expected, "input={} param={}", input, param);
         }
+    }
+
+    #[test]
+    fn replace_params_twice() {
+        // The written name has uppercase hex digits, which the same param must still match.
+        let param: QueryParam = QueryParam::try_from("caf%c3%a9=1").unwrap();
+        let mut url: WebUrl = WebUrl::from_str("https://host/p").unwrap();
+        assert_eq!(url.replace_params(param), 0);
+        assert_eq!(url.replace_params(param), 1);
+        assert_eq!(url.as_str(), "https://host/p?caf%C3%A9=1");
+
+        let found: Option<QueryParam> = url.query().unwrap().param(param.name());
+        assert_eq!(found.map(QueryParam::value), Some(Some("1")));
     }
 
     #[test]

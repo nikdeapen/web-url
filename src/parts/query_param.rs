@@ -134,6 +134,14 @@ impl<'a> QueryParam<'a> {
     pub const fn value(self) -> Option<&'a str> {
         self.value
     }
+
+    /// Checks if the name is the `name`, which may be any text.
+    ///
+    /// - The `name` is matched as it appears in the param, so it is not decoded.
+    /// - The hex digits of a percent-encoded octet match in either letter case.
+    pub(crate) fn is_name(self, name: &str) -> bool {
+        parse::eq_ignore_octet_case(self.name, name)
+    }
 }
 
 impl<'a> QueryParam<'a> {

@@ -100,9 +100,9 @@ mod tests {
             ("http://host/", "/a%2fb", "http://host/a%2Fb"),
             ("http://host/", "/a%2Fb%20c", "http://host/a%2Fb%20c"),
             (
-                "http://host/old?%7e#%2f",
+                "http://host/old?%7E#%2F",
                 "/a%2fb/%2e%2e/%63%2f",
-                "http://host/c%2F?%7e#%2f",
+                "http://host/c%2F?%7E#%2F",
             ),
             ("http://host:8080/old?q", "/new", "http://host:8080/new?q"),
         ];

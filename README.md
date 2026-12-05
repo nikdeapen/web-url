@@ -73,7 +73,8 @@ rules:
 - The dot-segments are removed (`/a/../b` -> `/b`). A dot-segment may spell its dots as `%2e`, so
   `/a/%2e%2e/b` is also `/b`.
 
-The query & fragment are preserved exactly, so `?%7e` & `?~` stay distinct.
+In the query & fragment a percent-encoded octet only has its hex digits uppercased (`?q=%c3%a9` ->
+`?q=%C3%A9`). No octet is decoded there, so `?%7E` & `?~` stay distinct.
 
 Parsing with `TryFrom<String>` reuses the allocation when the URL is already normalized & recovers
 the original string on error.
@@ -139,6 +140,8 @@ URLs can be mutated in place & every mutation keeps the URL normalized:
   component. The port, query, & fragment are removed by setting them to `None`.
 - `add_param` appends a query parameter, `remove_params` removes every parameter with a name, &
   `replace_params` replaces every parameter with a name with a single parameter.
+- A parameter name is matched as it appears in the URL, without decoding it. The hex digits of a
+  percent-encoded octet match in either letter case, so the name `%2f` matches `%2F`.
 
 The `with_scheme`, `with_host`, `with_port`, `with_path`, `with_query`, `with_fragment`,
 `with_param`, `without_params`, & `with_replaced_params` variants chain on owned URLs. The decoded

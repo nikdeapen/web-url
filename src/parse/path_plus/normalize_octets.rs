@@ -1,4 +1,5 @@
 use crate::is_unreserved;
+use crate::parse::is_valid_chars;
 use enc::hex::HexDecoder;
 
 /// Gets the length of the `text` with the octets of its unreserved chars decoded.
@@ -38,18 +39,82 @@ pub(crate) fn write_decoded_unreserved(text: &str, out: &mut String) {
     out.push_str(rest);
 }
 
+/// Checks if the `text` is the `valid` text, ignoring the letter case of an octet's hex digits.
+///
+/// - The `valid` text must be valid, so each of its '%' chars starts an octet.
+/// - The `text` may be any text.
+///
+/// # RFC 3986
+/// The hex digits of an octet are equivalent in either letter case.
+/// <https://www.rfc-editor.org/rfc/rfc3986#section-2.1>
+pub(crate) fn eq_ignore_octet_case(valid: &str, text: &str) -> bool {
+    debug_assert!(is_valid_chars(valid.as_bytes(), ""));
+
+    if valid.len() != text.len() {
+        return false;
+    }
+
+    // The count of the hex digits still to come in the current octet.
+    let mut hex_digits: usize = 0;
+    for (a, b) in valid.bytes().zip(text.bytes()) {
+        if hex_digits != 0 {
+            hex_digits -= 1;
+            if !a.eq_ignore_ascii_case(&b) {
+                return false;
+            }
+        } else if a != b {
+            return false;
+        } else if a == b'%' {
+            hex_digits = 2;
+        }
+    }
+    true
+}
+
+/// Checks if any percent-encoded octet of the `text` has a lowercase hex digit.
+///
+/// Most text has no octet, which is ruled out with a single search for the '%' char.
+pub(crate) fn has_lowercase_octet(text: &str) -> bool {
+    text.contains('%') && find_lowercase_octet(text.as_bytes()).is_some()
+}
+
 /// Makes the hex digits of the percent-encoded octets of the `text` uppercase.
+///
+/// - The `text` must be valid, so each of its '%' chars starts an octet.
+/// - Most text has no octet, which is ruled out with a single search for the '%' char.
 ///
 /// # RFC 3986
 /// The hex digits are equivalent in either letter case & are normalized to uppercase.
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2.1>
 pub(crate) fn make_octets_uppercase(text: &mut str) {
+    if !text.contains('%') {
+        return;
+    }
+
     let mut start: usize = 0;
-    while let Some(at) = find_octet(&text[start..]) {
-        let end: usize = (start + at + 3).min(text.len());
+    while let Some(at) = find_lowercase_octet(&text.as_bytes()[start..]) {
+        let end: usize = start + at + 3;
         text[start + at..end].make_ascii_uppercase();
         start = end;
     }
+}
+
+/// Finds the index of the first percent-encoded octet of the `text` with a lowercase hex digit.
+///
+/// The chars are read one at a time & an octet is read whole.
+fn find_lowercase_octet(text: &[u8]) -> Option<usize> {
+    let mut rest: &[u8] = text;
+    while let [first, after @ ..] = rest {
+        if let (b'%', [high, low, after @ ..]) = (*first, after) {
+            if high.is_ascii_lowercase() || low.is_ascii_lowercase() {
+                return Some(text.len() - rest.len());
+            }
+            rest = after;
+        } else {
+            rest = after;
+        }
+    }
+    None
 }
 
 /// Splits the `text` at its first percent-encoded octet.
@@ -76,7 +141,8 @@ fn decode_octet(octet: &str) -> u8 {
 #[cfg(test)]
 mod tests {
     use crate::parse::{
-        Octets, decoded_unreserved_len, make_octets_uppercase, write_decoded_unreserved,
+        Octets, decoded_unreserved_len, eq_ignore_octet_case, has_lowercase_octet,
+        make_octets_uppercase, write_decoded_unreserved,
     };
 
     #[test]
@@ -146,6 +212,7 @@ mod tests {
             ("abc%2fdef", "abc%2Fdef"),
             ("%25af", "%25af"),
             ("a%2fb%3ac", "a%2Fb%3Ac"),
+            ("?a=%c3%a9&b=c#%e2%9c%93", "?a=%C3%A9&b=c#%E2%9C%93"),
         ];
         for (text, expected) in test_cases {
             let mut result: String = String::from(*text);
@@ -153,10 +220,64 @@ mod tests {
             assert_eq!(result, *expected, "text={}", text);
 
             // A lowercase hex digit is found exactly when there is one to change.
+            assert_eq!(has_lowercase_octet(text), text != expected, "text={}", text);
+            assert!(!has_lowercase_octet(expected), "text={}", text);
+
+            // None of these octets is of an unreserved char, so the path octets find the same.
             let octets: Octets = Octets::of(text);
             assert_eq!(octets.has_lowercase, text != expected, "text={}", text);
             let octets: Octets = Octets::of(expected);
             assert!(!octets.has_lowercase, "text={}", text);
+        }
+    }
+
+    #[test]
+    fn eq_ignore_octet_case_matches() {
+        let test_cases: &[(&str, &str, bool)] = &[
+            ("", "", true),
+            ("abc", "abc", true),
+            ("%2F", "%2f", true),
+            ("%2f", "%2F", true),
+            ("%C3%A9", "%c3%a9", true),
+            ("%aB", "%Ab", true),
+            ("a%2Fb", "a%2fb", true),
+            // Only the hex digits of an octet are matched in either letter case.
+            ("abc", "ABC", false),
+            ("a%2Fb", "A%2Fb", false),
+            ("%2Fa", "%2FA", false),
+            ("%25af", "%25AF", false),
+            // An octet is never decoded.
+            ("%7E", "~", false),
+            ("%41", "A", false),
+            ("%2F", "%2E", false),
+            // Text that is not valid never matches.
+            ("%2F", "%2", false),
+            ("%2F", "%zz", false),
+            ("abc", "ab\u{e9}", false),
+            ("%C3%A9", "\u{e9}", false),
+        ];
+        for (valid, text, expected) in test_cases {
+            let result: bool = eq_ignore_octet_case(valid, text);
+            assert_eq!(result, *expected, "valid={} text={}", valid, text);
+        }
+    }
+
+    #[test]
+    fn octets_uppercase_unreserved() {
+        // The octet of an unreserved char is only decoded in a path, so it has a letter case too.
+        let test_cases: &[(&str, &str)] = &[
+            ("%7e", "%7E"),
+            ("%7E", "%7E"),
+            ("%6a%4A", "%6A%4A"),
+            ("?%2d=%5f#%2e", "?%2D=%5F#%2E"),
+        ];
+        for (text, expected) in test_cases {
+            let mut result: String = String::from(*text);
+            make_octets_uppercase(result.as_mut_str());
+            assert_eq!(result, *expected, "text={}", text);
+
+            assert_eq!(has_lowercase_octet(text), text != expected, "text={}", text);
+            assert!(!has_lowercase_octet(expected), "text={}", text);
         }
     }
 }

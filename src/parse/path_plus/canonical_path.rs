@@ -6,12 +6,12 @@ use crate::parse::{DotSegment, Octets, decoded_unreserved_len, write_decoded_unr
 /// - The octets of the unreserved chars are decoded.
 ///
 /// - The `path` must be valid, so it starts with a '/'.
-/// - The `octets` must be the octets of the `path`.
+/// - The `octets` must count the octets of the unreserved chars of the `path`.
 ///
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2>
 pub(crate) fn canonical_path_len(path: &str, octets: Octets) -> usize {
-    debug_assert!(Octets::of(path) == octets);
+    debug_assert!(Octets::of(path).unreserved == octets.unreserved);
 
     // A dot spelled `%2e` is the octet of an unreserved char.
     let has_unreserved: bool = octets.unreserved != 0;

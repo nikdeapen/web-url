@@ -72,6 +72,9 @@ struct DecodedParam<'a> {
 }
 
 impl WriteParam for DecodedParam<'_> {
+    // The encoder only writes uppercase hex digits.
+    const MAY_WRITE_LOWERCASE: bool = false;
+
     fn written_len(self) -> usize {
         let name_len: usize = percent_encoded_len(self.name);
         let value_len: usize = self.value.map_or(0, percent_encoded_len);

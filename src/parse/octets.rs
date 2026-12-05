@@ -1,4 +1,5 @@
 use crate::is_unreserved;
+use crate::parse::has_lowercase_octet;
 use enc::hex::HexDecoder;
 
 /// The percent-encoded octets of valid text that are not in their normalized form.
@@ -36,6 +37,21 @@ impl Octets {
                 rest = after;
             }
         }
+        octets
+    }
+
+    /// Gets the octets of the path of the `path_plus`, which is its first `path_len` chars.
+    ///
+    /// - A lowercase hex digit is also found in the query & fragment, where no octet is decoded.
+    /// - Most URLs have no octet, which is ruled out with a single search for the '%' char.
+    pub(crate) fn of_path_plus(path_plus: &str, path_len: usize) -> Self {
+        if !path_plus.contains('%') {
+            return Self::default();
+        }
+
+        let (path, after_path) = path_plus.split_at(path_len);
+        let mut octets: Self = Self::of(path);
+        octets.has_lowercase |= has_lowercase_octet(after_path);
         octets
     }
 }
@@ -81,6 +97,36 @@ mod tests {
             let octets: Octets = Octets::of(text);
             let result: (usize, bool) = (octets.unreserved, octets.has_lowercase);
             assert_eq!(result, *expected, "text={}", text);
+        }
+    }
+
+    #[test]
+    fn of_path_plus() {
+        // The octets are `(unreserved, has_lowercase)`.
+        let test_cases: &[(&str, &str, (usize, bool))] = &[
+            ("/", "", (0, false)),
+            ("/p", "?q#f", (0, false)),
+            ("/a%2Fb", "?a=%2F#%2F", (0, false)),
+            ("/%7Ea/%41", "?q", (2, false)),
+            // A lowercase hex digit is found in any part.
+            ("/a%2fb", "?a=%2F#%2F", (0, true)),
+            ("/a%2Fb", "?a=%2f#%2F", (0, true)),
+            ("/a%2Fb", "?a=%2F#%2f", (0, true)),
+            ("/p", "#%c3%A9", (0, true)),
+            // The octet of an unreserved char is only decoded in the path.
+            ("/%7e", "", (1, false)),
+            ("/%7e", "?%7E#%7E", (1, false)),
+            ("/p", "?%7e", (0, true)),
+            ("/p", "#%7e", (0, true)),
+            ("/%7e", "?%7e", (1, true)),
+            // Only the octets of the path are counted.
+            ("/p", "?%7E%41#%2D", (0, false)),
+        ];
+        for (path, after_path, expected) in test_cases {
+            let path_plus: String = format!("{}{}", path, after_path);
+            let octets: Octets = Octets::of_path_plus(path_plus.as_str(), path.len());
+            let result: (usize, bool) = (octets.unreserved, octets.has_lowercase);
+            assert_eq!(result, *expected, "path_plus={}", path_plus);
         }
     }
 }

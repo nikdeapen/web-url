@@ -49,8 +49,8 @@ impl WebUrl {
     /// The `url` must be a normalized web-based URL & every other parameter must describe it:
     /// - The `url` parses & is already normalized. The scheme & host are lowercase, an IP address
     ///   host is in its canonical form, the path is present, starts with a '/', & is in its
-    ///   canonical form, an empty port is absent along with its ':', & the port has no leading
-    ///   zeros.
+    ///   canonical form, an empty port is absent along with its ':', the port has no leading
+    ///   zeros, & the hex digits of every percent-encoded octet are uppercase.
     /// - The `offsets` are non-decreasing & the last is within the `url`:
     ///   `scheme_len <= host_end <= port_end <= path_end <= query_end <= url.len()`.
     /// - The `ip` is the parsed host when the host is an IP address & `None` when it is a domain.
@@ -109,8 +109,8 @@ impl WebUrl {
             return false;
         }
 
-        // The hex digits of the octets in the path must already be uppercase.
-        if parts.path_plus.path_has_lowercase_octet {
+        // The hex digits of the octets must already be uppercase.
+        if parts.path_plus.has_lowercase_octet {
             return false;
         }
 
@@ -127,7 +127,8 @@ impl WebUrl {
 
     /// Replaces the `part` of the URL string with the `insert`, shifting the parts after it.
     ///
-    /// The `insert` must keep the URL normalized.
+    /// - The `insert` must keep the URL normalized, apart from the hex digits of its octets.
+    /// - The caller must make those hex digits uppercase when the `insert` may have an octet.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.

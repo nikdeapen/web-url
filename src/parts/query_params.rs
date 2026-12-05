@@ -12,9 +12,12 @@ impl<'a> Query<'a> {
     }
 
     /// Gets the first param with the `name`.
+    ///
+    /// - The `name` is matched as it appears in the query, so it is not decoded.
+    /// - The hex digits of a percent-encoded octet match in either letter case.
     #[must_use]
     pub fn param(self, name: &str) -> Option<QueryParam<'a>> {
-        self.params().find(|param| param.name() == name)
+        self.params().find(|param| param.is_name(name))
     }
 
     /// Gets the first param with the decoded `name`.
@@ -111,6 +114,14 @@ mod tests {
             ("?", "", Some(("", None))),
             ("?a%20b=1", "a b", None),
             ("?a%20b=1", "a%20b", Some(("a%20b", Some("1")))),
+            // The hex digits of an octet match in either letter case.
+            ("?a%2Fb=1", "a%2fb", Some(("a%2Fb", Some("1")))),
+            ("?a%2fb=1", "a%2Fb", Some(("a%2fb", Some("1")))),
+            ("?%c3%A9=1&%C3%A9=2", "%C3%a9", Some(("%c3%A9", Some("1")))),
+            // The other letters do not, & an octet is never decoded.
+            ("?A%2Fb=1", "a%2Fb", None),
+            ("?%7E=1", "~", None),
+            ("?~=1", "%7E", None),
         ];
 
         for (query, name, expected) in test_cases {
