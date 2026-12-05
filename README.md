@@ -156,3 +156,37 @@ The `with_scheme`, `with_host`, `with_port`, `with_path`, `with_query`, `with_fr
 `with_param`, `without_params`, & `with_replaced_params` variants chain on owned URLs. The decoded
 mutations chain with `with_decoded_segment`, `with_decoded_param`, `without_decoded_params`, &
 `with_replaced_decoded_params`.
+
+## Reference Resolution
+
+`WebUrl::join` resolves a reference against a base URL by the
+[RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-5.2) rules. The reference is a URL or a
+relative reference, which keeps the start of the base URL:
+
+- A reference with a scheme is a URL on its own (`https://other.com/x`).
+- A reference that starts with `//` keeps the scheme (`//other.com/x`).
+- A reference that starts with a '/' also keeps the host & port (`/x`).
+- A reference that starts with a '?' also keeps the path (`?x=1`).
+- A reference that starts with a '#' or is empty also keeps the query (`#x`).
+- Any other reference is a relative path, which replaces the last segment of the path (`x`, `./x`,
+  `../x`).
+
+The fragment of the base URL is never kept & the resolved URL is normalized. The resolution is
+strict: a reference with a scheme must be a whole URL, so `https:x` is an error rather than a
+relative path, & no char of the reference is trimmed or rewritten.
+
+```rust
+use std::str::FromStr;
+use web_url::WebUrl;
+
+let base = WebUrl::from_str("https://example.com/docs/guide/intro?v=1#top").unwrap();
+let join = |reference: &str| base.join(reference).unwrap().to_string();
+
+assert_eq!(join("setup"), "https://example.com/docs/guide/setup");
+assert_eq!(join("../api/"), "https://example.com/docs/api/");
+assert_eq!(join("/about"), "https://example.com/about");
+assert_eq!(join("?v=2"), "https://example.com/docs/guide/intro?v=2");
+assert_eq!(join("#end"), "https://example.com/docs/guide/intro?v=1#end");
+assert_eq!(join("//cdn.example.com/app.js"), "https://cdn.example.com/app.js");
+assert_eq!(join("http://other.com"), "http://other.com/");
+```

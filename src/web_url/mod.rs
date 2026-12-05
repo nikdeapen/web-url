@@ -16,6 +16,7 @@ mod decoded_segment;
 mod display;
 mod fragment;
 mod host;
+mod join;
 mod path;
 mod port;
 mod query;
