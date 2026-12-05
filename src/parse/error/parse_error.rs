@@ -19,6 +19,9 @@ pub enum ParseError {
     /// The path is invalid.
     InvalidPath,
 
+    /// The path segment is invalid.
+    InvalidPathSegment,
+
     /// The query is invalid.
     InvalidQuery,
 
@@ -43,6 +46,7 @@ impl Display for ParseError {
             Self::InvalidHost => "invalid host",
             Self::InvalidPort => "invalid port",
             Self::InvalidPath => "invalid path",
+            Self::InvalidPathSegment => "invalid path segment",
             Self::InvalidQuery => "invalid query",
             Self::InvalidQueryParam => "invalid query parameter",
             Self::InvalidFragment => "invalid fragment",

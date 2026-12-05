@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added `WebUrl::add_decoded_segment` & `WebUrl::with_decoded_segment` to add a path segment from
+  plain text, which is percent-encoded as it is written.
+- Added `ParseError::InvalidPathSegment` for a decoded `.` or `..` segment, which cannot be escaped.
+
 ## 0.12.0
 
 ### Breaking Changes: Parsing

@@ -4,7 +4,6 @@
 
 - Decide the `no_std` + `alloc` feature layout before 1.0.
     - Gating existing items behind a new feature after 1.0 is a breaking change.
-- Tag the releases in git.
 - Add a CI job that tests with the latest & the minimal dependency versions.
 - Add a `cargo semver-checks` CI job after 1.0.
 
@@ -18,11 +17,6 @@
 - Decide each of these before 1.0, since they change which URLs are equal.
 - Elide ports for known protocols like http.
 - Normalize trailing dots in domain parsing: `example.com.`.
-
-## Encoding
-
-- Add path segment mutators that percent-encode a decoded segment.
-    - A decoded `.` or `..` segment must be refused, since a dot-segment cannot be escaped.
 
 ## Mutations
 

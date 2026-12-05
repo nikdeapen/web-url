@@ -138,6 +138,38 @@ impl WebUrl {
         self.url.replace_range(range, insert);
         self.offsets.resize(part, insert.len());
     }
+
+    /// Appends the `len` bytes that `write` writes to the end of the `part` & gets their index.
+    ///
+    /// - The parts after the `part` are shifted.
+    /// - The `write` fn must append exactly `len` bytes.
+    /// - The written text must keep the URL normalized, apart from the hex digits of its octets.
+    /// - The caller must make those hex digits uppercase when the text may have an octet.
+    ///
+    /// # Panics
+    /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
+    pub(in crate::web_url) fn append_to<W>(&mut self, part: Part, len: usize, write: W) -> usize
+    where
+        W: FnOnce(&mut String),
+    {
+        let old_len: usize = self.url.len();
+        Self::check_len(old_len.saturating_add(len));
+
+        let range: Range<usize> = self.offsets.range(part);
+        if range.end == old_len {
+            // Nothing follows the `part`, so the text is written in place without building a copy.
+            self.url.reserve(len);
+            write(&mut self.url);
+        } else {
+            let mut insert: String = String::with_capacity(len);
+            write(&mut insert);
+            self.url.insert_str(range.end, insert.as_str());
+        }
+        debug_assert!(self.url.len() == old_len + len);
+
+        self.offsets.resize(part, range.len() + len);
+        range.end
+    }
 }
 
 impl WebUrl {
