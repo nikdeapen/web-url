@@ -1,4 +1,4 @@
-use crate::{Fragment, WebUrl};
+use crate::{Fragment, WebUrl, parse};
 
 impl WebUrl {
     //! Fragment
@@ -28,6 +28,8 @@ impl WebUrl {
 
     /// Sets the optional `fragment`.
     ///
+    /// The hex digits of its percent-encoded octets are made uppercase.
+    ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn set_fragment<'a, F: Into<Option<Fragment<'a>>>>(&mut self, fragment: F) {
@@ -36,7 +38,8 @@ impl WebUrl {
         Self::check_len(base_len + fragment.map(|f| f.as_str().len()).unwrap_or(0));
         self.url.truncate(base_len);
         if let Some(fragment) = fragment {
-            self.url.push_str(fragment.as_str())
+            self.url.push_str(fragment.as_str());
+            parse::make_octets_uppercase(&mut self.url[base_len..]);
         }
         debug_assert!(self.is_consistent());
     }
@@ -77,6 +80,34 @@ mod tests {
         url.set_fragment(None);
         assert!(url.fragment().is_none());
         assert_eq!(url.as_str(), "https://example.com/path");
+    }
+
+    #[test]
+    fn set_fragment_octets() {
+        // The hex digits of an octet are made uppercase & no octet is decoded.
+        let test_cases: &[(&str, &str, &str)] = &[
+            ("http://host/p", "#%2f", "http://host/p#%2F"),
+            ("http://host/p", "#%7e%c3%a9", "http://host/p#%7E%C3%A9"),
+            ("http://host/p", "#%2F%7E", "http://host/p#%2F%7E"),
+            ("http://host/p", "#%25af", "http://host/p#%25af"),
+            // A text fragment escapes a '-' char, which must stay escaped.
+            (
+                "http://host/p?a=%2F#old",
+                "#:~:text=a%2db",
+                "http://host/p?a=%2F#:~:text=a%2Db",
+            ),
+        ];
+        for (input, fragment, expected) in test_cases {
+            let mut url: WebUrl = WebUrl::from_str(input).unwrap();
+            url.set_fragment(Fragment::try_from(*fragment).unwrap());
+            assert_eq!(
+                url.as_str(),
+                *expected,
+                "input={} fragment={}",
+                input,
+                fragment
+            );
+        }
     }
 
     #[test]

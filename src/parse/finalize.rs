@@ -14,8 +14,9 @@ pub(crate) unsafe fn finalize_web_url(mut url: String, parts: Parts) -> WebUrl {
     pre_path.make_lowercase(url.as_mut_str());
 
     let offsets: Offsets = parts.offsets();
-    if parts.path_plus.path_has_lowercase_octet {
-        make_octets_uppercase(&mut url[offsets.range(Part::Path)]);
+    if parts.path_plus.has_lowercase_octet {
+        let path_start: usize = offsets.range(Part::Path).start;
+        make_octets_uppercase(&mut url[path_start..]);
     }
 
     let ip: Option<IPAddress> = pre_path.ip.as_ref().map(CanonicalHost::ip);

@@ -92,12 +92,12 @@ mod tests {
             // The path dot-segments are removed.
             ("http://host/a/../b", Ok("http://host/b")),
             ("http://host/a/./b/", Ok("http://host/a/b/")),
-            // A dot may be spelled `%2e` in the path; the query & fragment are preserved exactly.
+            // A dot may be spelled `%2e` in the path; it stays an octet in the query & fragment.
             ("http://host/a/%2e%2e/b", Ok("http://host/b")),
             ("http://host/a/%2E/b/.%2e", Ok("http://host/a/")),
             (
                 "http://host/%2e%2e?%2e%2e#%2e%2e",
-                Ok("http://host/?%2e%2e#%2e%2e"),
+                Ok("http://host/?%2E%2E#%2E%2E"),
             ),
             // The octet of an unreserved char is decoded in the path.
             ("http://host/%7Euser", Ok("http://host/~user")),
@@ -113,9 +113,28 @@ mod tests {
             ("HTTP://HOST:0080/%61/../%2f", Ok("http://host:80/%2F")),
             (
                 "http://host/%7e%2f?%7e%2f#%7e%2f",
-                Ok("http://host/~%2F?%7e%2f#%7e%2f"),
+                Ok("http://host/~%2F?%7E%2F#%7E%2F"),
             ),
-            ("http://host?%7e%2f", Ok("http://host/?%7e%2f")),
+            // An octet in the query or fragment has its hex digits uppercased & is never decoded.
+            ("http://host?%7e%2f", Ok("http://host/?%7E%2F")),
+            ("http://host#%7e%2f", Ok("http://host/#%7E%2F")),
+            (
+                "http://host/p?a=%c3%a9#%e2%9c%93",
+                Ok("http://host/p?a=%C3%A9#%E2%9C%93"),
+            ),
+            (
+                "http://host/p?a=%41%2D%5A#%7E",
+                Ok("http://host/p?a=%41%2D%5A#%7E"),
+            ),
+            ("http://host/p?%25af#%25af", Ok("http://host/p?%25af#%25af")),
+            (
+                "http://host/p#:~:text=a%2db",
+                Ok("http://host/p#:~:text=a%2Db"),
+            ),
+            (
+                "HTTP://HOST:0080?A=%aB#%cD",
+                Ok("http://host:80/?A=%AB#%CD"),
+            ),
             // The error names the most specific part that can be blamed.
             ("", Err(InvalidScheme)),
             ("no-scheme", Err(InvalidScheme)),
@@ -168,9 +187,16 @@ mod tests {
             ("http://host/a%20b", "http://host/a+b", false),
             // An octet is never decoded twice.
             ("http://host/%2561", "http://host/%61", false),
-            // The query & fragment are compared exactly.
+            // The hex digits of an octet in the query or fragment are equivalent in either case.
+            ("http://host/?a=%2f", "http://host/?a=%2F", true),
+            ("http://host/#%c3%a9", "http://host/#%C3%A9", true),
+            // An octet in the query or fragment is never decoded.
             ("http://host/?%7e", "http://host/?~", false),
-            ("http://host/#%2f", "http://host/#%2F", false),
+            ("http://host/#%7E", "http://host/#~", false),
+            ("http://host/#a%2Db", "http://host/#a-b", false),
+            // The other letters of the query & fragment keep their case.
+            ("http://host/?a=B", "http://host/?a=b", false),
+            ("http://host/#F", "http://host/#f", false),
         ];
         for (a, b, expected) in test_cases {
             let a: WebUrl = WebUrl::from_str(a).unwrap();
@@ -183,7 +209,7 @@ mod tests {
     fn round_trip() {
         let canonical: &[&str] = &[
             "http://host/",
-            "http://host/a%2Fb/~c%20d/...?%7e%2f#%7e%2f",
+            "http://host/a%2Fb/~c%20d/...?%7E%2F#%7E%2F",
             "http://host//",
             "http://host/p?q#f",
             "http://host:8080/a/b?x=1&y=2#z",

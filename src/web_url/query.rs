@@ -1,5 +1,6 @@
 use crate::web_url::Part;
-use crate::{Query, WebUrl};
+use crate::{Query, WebUrl, parse};
+use std::ops::Range;
 
 impl WebUrl {
     //! Query
@@ -30,11 +31,17 @@ impl WebUrl {
 
     /// Sets the optional `query`.
     ///
+    /// The hex digits of its percent-encoded octets are made uppercase.
+    ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn set_query<'a, Q: Into<Option<Query<'a>>>>(&mut self, query: Q) {
         let query: Option<Query> = query.into();
-        self.set_query_str(query.map(Query::as_str).unwrap_or(""));
+        self.splice(Part::Query, query.map(Query::as_str).unwrap_or(""));
+        let query: Range<usize> = self.offsets.range(Part::Query);
+        parse::make_octets_uppercase(&mut self.url[query]);
+
+        debug_assert!(self.is_consistent());
     }
 
     /// Sets the optional `query`.
@@ -47,6 +54,8 @@ impl WebUrl {
     }
 
     /// Sets the query string, which must be a valid query or be empty.
+    ///
+    /// The hex digits of its percent-encoded octets must already be uppercase.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
@@ -74,7 +83,7 @@ mod tests {
 
     #[test]
     fn set_query() {
-        // The query is preserved exactly & a URL with no query has no '?' either.
+        // The query is set as it is & a URL with no query has no '?' either.
         let test_cases: &[(&str, Option<&str>, &str)] = &[
             ("http://host/p", Some("?a=1"), "http://host/p?a=1"),
             ("http://host/p?a=1", Some("?b=2"), "http://host/p?b=2"),
@@ -93,6 +102,27 @@ mod tests {
             url.set_query(query.map(|query| Query::try_from(query).unwrap()));
             assert_eq!(url.as_str(), *expected, "input={}", input);
             assert_eq!(url.query().map(Query::as_str), *query, "input={}", input);
+        }
+    }
+
+    #[test]
+    fn set_query_octets() {
+        // The hex digits of an octet are made uppercase & no octet is decoded.
+        let test_cases: &[(&str, &str, &str)] = &[
+            ("http://host/p", "?a=%2f", "http://host/p?a=%2F"),
+            ("http://host/p", "?%7e=%c3%a9", "http://host/p?%7E=%C3%A9"),
+            ("http://host/p", "?a=%2F%7E", "http://host/p?a=%2F%7E"),
+            ("http://host/p", "?a=%25af", "http://host/p?a=%25af"),
+            (
+                "http://host/%2F?old#%2F",
+                "?a=%2f&b=c%3d",
+                "http://host/%2F?a=%2F&b=c%3D#%2F",
+            ),
+        ];
+        for (input, query, expected) in test_cases {
+            let mut url: WebUrl = WebUrl::from_str(input).unwrap();
+            url.set_query(Query::try_from(*query).unwrap());
+            assert_eq!(url.as_str(), *expected, "input={} query={}", input, query);
         }
     }
 
