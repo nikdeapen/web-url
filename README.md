@@ -12,7 +12,7 @@ component types.
 ## Usage
 
 ```toml
-web-url = "0.12.0"
+web-url = "0.12.1"
 ```
 
 ## Example
