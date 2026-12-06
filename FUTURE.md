@@ -12,11 +12,6 @@
 - Add an opt-in parse for a URL with user info, which returns the user info as its own value.
     - A `WebUrl` never holds user info & `FromStr` keeps rejecting it, so this is additive.
 
-## Normalization
-
-- Decide the trailing dot of a domain before 1.0, since it changes which URLs are equal.
-    - A host like `example.com.` is rejected now.
-
 ## Serialization
 
 - Add a `parse(&[u8])` entry point like the `address` types; URLs are ASCII, so no UTF-8 pass.

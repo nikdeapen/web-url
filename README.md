@@ -12,7 +12,7 @@ component types.
 ## Usage
 
 ```toml
-web-url = "0.12.1"
+web-url = "0.13.0"
 ```
 
 ## Example
@@ -55,6 +55,10 @@ query, & fragment are optional.
 The accepted chars follow RFC 3986: the path accepts the `pchar` chars plus '/', & the query &
 fragment also accept '?'. A '%' char begins a percent-encoded octet & must be followed by two hex
 digits, so `%zz` is rejected.
+
+A host with a trailing dot is rejected, so `http://example.com./` is a `ParseError::InvalidHost`
+error. The dot is not removed, since `example.com.` & `example.com` are different origins to a
+browser.
 
 A URL never holds user info, like the `user:pass@` of `https://user:pass@example.com/`:
 

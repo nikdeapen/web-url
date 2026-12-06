@@ -39,6 +39,8 @@ const HOSTS: &[Piece] = &[
     ("ho st", Err(InvalidHost)),
     // A final label that is a hex number is not a domain name.
     ("0x7f000001", Err(InvalidHost)),
+    // A trailing dot is rejected rather than removed.
+    ("host.example.", Err(InvalidHost)),
     ("[::1", Err(InvalidHost)),
     ("user@host", Err(UserInfoNotSupported)),
 ];

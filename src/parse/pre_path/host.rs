@@ -94,6 +94,10 @@ mod tests {
             ("example.0x", Err(InvalidHost)),
             ("0x7f.com", Ok(None)),
             ("example.0xyz", Ok(None)),
+            // A trailing dot is rejected rather than removed.
+            ("example.com.", Err(InvalidHost)),
+            ("localhost.", Err(InvalidHost)),
+            (".", Err(InvalidHost)),
         ];
         for (host, expected) in test_cases {
             let result: Result<Option<IPAddress>, ParseError> = parse_host(host);
