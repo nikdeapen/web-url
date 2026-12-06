@@ -38,6 +38,7 @@ Each target checks the crate against a second implementation of the documented r
 - `mutate`: the mutation of each part, which must be the same as parsing the URL with that part.
 - `params`: the query param mutations, with the params as a list.
 - `parts`: the component types, their iterators, & their decoded text.
+- `serde`: the serde impls, which read every form of a URL by the rules of `parse`.
 
 The `join`, `mutate`, & `params` targets take a URL on the first line & their other input on the
 rest.
