@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Breaking Changes: Parsing
+
+- Underscores are accepted in a host, so `http://my_service/` & `http://_sip._tcp.example.com/` are
+  valid. `DomainRef::is_hostname` checks for a name without underscores.
+- A host whose last label is a hex number is rejected, so `http://0x7f000001/` &
+  `http://127.0.0.0x1/` are `InvalidHost` errors. A bare `0x` label is rejected too.
+
+### Breaking Changes: API
+
+- Raised the `address` dependency from 0.24 to 0.28. Its types are part of the public API.
+
 ## 0.12.1
 
 ### Added

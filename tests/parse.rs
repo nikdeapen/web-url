@@ -33,8 +33,12 @@ const HOSTS: &[Piece] = &[
     ("[0:0:0:0:0:0:0:1]", Ok("[::1]")),
     ("[::FFFF:0:0]", Ok("[::ffff:0.0.0.0]")),
     ("[::FFFF:102:304]", Ok("[::ffff:1.2.3.4]")),
+    // Underscores are valid in a domain name.
+    ("my_service", Ok("my_service")),
     ("", Err(InvalidHost)),
     ("ho st", Err(InvalidHost)),
+    // A final label that is a hex number is not a domain name.
+    ("0x7f000001", Err(InvalidHost)),
     ("[::1", Err(InvalidHost)),
     ("user@host", Err(UserInfoNotSupported)),
 ];
