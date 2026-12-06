@@ -1,5 +1,5 @@
 use address::IPAddress;
-use std::fmt::{Debug, Formatter, Write};
+use core::fmt::{Debug, Formatter, Write};
 
 /// An IP address & its canonical host string, written to a stack buffer.
 #[must_use]
@@ -31,7 +31,7 @@ impl CanonicalHost {
             len: 0,
         };
 
-        let result: std::fmt::Result = match ip {
+        let result: core::fmt::Result = match ip {
             IPAddress::V4(ip) => write!(host, "{}", ip),
             IPAddress::V6(ip) => write!(host, "[{}]", ip),
         };
@@ -55,23 +55,23 @@ impl CanonicalHost {
     /// Gets the canonical host string.
     pub(crate) const fn as_str(&self) -> &str {
         let (bytes, _) = self.buffer.split_at(self.len);
-        debug_assert!(std::str::from_utf8(bytes).is_ok());
+        debug_assert!(core::str::from_utf8(bytes).is_ok());
 
-        unsafe { std::str::from_utf8_unchecked(bytes) }
+        unsafe { core::str::from_utf8_unchecked(bytes) }
     }
 }
 
 impl Debug for CanonicalHost {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Debug::fmt(self.as_str(), f)
     }
 }
 
 impl Write for CanonicalHost {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
         let end: usize = self.len + s.len();
         if end > Self::MAX_LEN {
-            Err(std::fmt::Error)
+            Err(core::fmt::Error)
         } else {
             self.buffer[self.len..end].copy_from_slice(s.as_bytes());
             self.len = end;

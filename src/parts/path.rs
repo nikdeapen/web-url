@@ -1,6 +1,6 @@
 use crate::ParseError::InvalidPath;
 use crate::{ParseError, parse};
-use std::fmt::{Debug, Display, Formatter};
+use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL path.
 ///
@@ -82,13 +82,13 @@ impl<'a> Path<'a> {
 }
 
 impl<'a> Debug for Path<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Debug::fmt(self.path, f)
     }
 }
 
 impl<'a> Display for Path<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.pad(self.path)
     }
 }

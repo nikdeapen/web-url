@@ -1,7 +1,8 @@
 use crate::ParseError;
-use std::borrow::Cow;
-use std::fmt::{Debug, Display, Formatter};
-use std::ops::Range;
+use alloc::borrow::Cow;
+use alloc::string::String;
+use core::fmt::{Debug, Display, Formatter};
+use core::ops::Range;
 
 /// A [ParseError] with the associated owned URL string.
 ///
@@ -106,7 +107,7 @@ impl From<InvalidUrlError> for ParseError {
 }
 
 impl Debug for InvalidUrlError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("InvalidUrlError")
             .field("error", &self.error)
             .field("url", &self.redacted_url())
@@ -115,12 +116,12 @@ impl Debug for InvalidUrlError {
 }
 
 impl Display for InvalidUrlError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Display::fmt(&self.error, f)
     }
 }
 
-impl std::error::Error for InvalidUrlError {}
+impl core::error::Error for InvalidUrlError {}
 
 #[cfg(test)]
 mod tests {

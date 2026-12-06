@@ -1,5 +1,6 @@
 use crate::web_url::{Part, WriteParam};
 use crate::{Query, QueryParam, QueryParams, WebUrl, parse};
+use alloc::string::String;
 
 impl WebUrl {
     //! Query Param Mutation

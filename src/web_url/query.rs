@@ -1,6 +1,6 @@
 use crate::web_url::Part;
 use crate::{Query, WebUrl, parse};
-use std::ops::Range;
+use core::ops::Range;
 
 impl WebUrl {
     //! Query

@@ -1,4 +1,5 @@
 use crate::{ParseError, WebUrl};
+use alloc::string::String;
 
 impl WebUrl {
     //! Reference Resolution

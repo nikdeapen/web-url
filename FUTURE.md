@@ -2,8 +2,6 @@
 
 ## Project
 
-- Decide the `no_std` + `alloc` feature layout before 1.0.
-    - Gating existing items behind a new feature after 1.0 is a breaking change.
 - Add a CI job that tests with the latest & the minimal dependency versions.
 - Add a `cargo semver-checks` CI job after 1.0.
 

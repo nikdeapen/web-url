@@ -1,5 +1,5 @@
 use crate::{Path, PieceIterator};
-use std::iter::FusedIterator;
+use core::iter::FusedIterator;
 
 impl<'a> Path<'a> {
     //! Segments

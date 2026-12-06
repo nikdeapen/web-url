@@ -1,7 +1,8 @@
 use crate::parse::Octets;
 use crate::web_url::Part;
 use crate::{Path, WebUrl, parse};
-use std::ops::Range;
+use alloc::string::String;
+use core::ops::Range;
 
 impl WebUrl {
     //! Path

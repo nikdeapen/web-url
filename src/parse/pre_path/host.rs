@@ -1,7 +1,7 @@
 use crate::ParseError;
 use crate::ParseError::InvalidHost;
 use address::{DomainRef, IPAddress, IPv4Address, IPv6Address};
-use std::str::FromStr;
+use core::str::FromStr;
 
 /// Splits the `authority` into the host string & the port string, which is empty or starts with
 /// the ':'.

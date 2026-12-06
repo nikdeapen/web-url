@@ -7,7 +7,7 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 keywords = ["url", "web", "parse", "normalization"]
-categories = ["parser-implementations", "web-programming"]
+categories = ["no-std", "parser-implementations", "web-programming"]
 exclude = [".github/", ".idea/", ".gitignore", "CONTRIBUTING.md", "FUTURE.md", "ISSUES.md"]
 
 [lints.rust]
@@ -19,6 +19,10 @@ copy_iterator = "warn"
 module_inception = "allow"
 must_use_candidate = "warn"
 
+[features]
+default = ["std"]
+std = ["address/std"]
+
 [dependencies]
-address = "0.28.0"
-enc = { version = "0.21.0", default-features = false, features = ["percent"] }
+address = { version = "0.28.0", default-features = false, features = ["alloc"] }
+enc = { version = "0.22.0", default-features = false, features = ["alloc", "percent"] }

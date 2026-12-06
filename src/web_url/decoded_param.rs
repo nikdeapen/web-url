@@ -1,5 +1,6 @@
 use crate::web_url::WriteParam;
 use crate::{WebUrl, percent_encoded_len, push_percent_encoded};
+use alloc::string::String;
 
 impl WebUrl {
     //! Decoded Query Param Mutation

@@ -1,6 +1,6 @@
 use crate::ParseError;
 use crate::ParseError::InvalidScheme;
-use std::fmt::{Debug, Display, Formatter};
+use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL scheme.
 ///
@@ -133,13 +133,13 @@ impl<'a> Scheme<'a> {
 }
 
 impl<'a> Debug for Scheme<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Debug::fmt(self.scheme, f)
     }
 }
 
 impl<'a> Display for Scheme<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.pad(self.scheme)
     }
 }

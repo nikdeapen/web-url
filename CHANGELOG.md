@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added `no_std` support. The crate always needs `alloc`, since a `WebUrl` owns its string.
+- Added the `std` feature, which is on by default. It turns on the `std` feature of `address`, so
+  the re-exported types keep their `std::net::ToSocketAddrs` impls.
+
+### Other Changes
+
+- Raised the `enc` dependency from 0.21 to 0.22. It is not part of the public API.
+
 ## 0.13.0
 
 ### Breaking Changes: Parsing

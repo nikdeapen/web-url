@@ -1,4 +1,4 @@
-use std::fmt::{Display, Formatter};
+use core::fmt::{Display, Formatter};
 
 /// An error parsing a web-based URL.
 #[non_exhaustive]
@@ -39,7 +39,7 @@ pub enum ParseError {
 }
 
 impl Display for ParseError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         let s: &str = match self {
             Self::InvalidScheme => "invalid scheme",
             Self::UserInfoNotSupported => "user info is not supported",
@@ -57,4 +57,4 @@ impl Display for ParseError {
     }
 }
 
-impl std::error::Error for ParseError {}
+impl core::error::Error for ParseError {}

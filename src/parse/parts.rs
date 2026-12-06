@@ -5,6 +5,7 @@ use crate::parse::{
 };
 use crate::web_url::Offsets;
 use crate::{ParseError, WebUrl};
+use alloc::string::String;
 
 /// The validated parts of a web-based URL.
 #[must_use]

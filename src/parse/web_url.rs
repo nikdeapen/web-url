@@ -1,6 +1,7 @@
 use crate::parse::{Parts, finalize_web_url, parse_parts, write_normalized};
 use crate::{InvalidUrlError, ParseError, WebUrl};
-use std::str::FromStr;
+use alloc::string::String;
+use core::str::FromStr;
 
 impl FromStr for WebUrl {
     type Err = ParseError;

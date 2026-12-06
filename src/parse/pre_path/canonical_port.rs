@@ -46,9 +46,9 @@ impl CanonicalPort {
     /// Gets the canonical port string.
     pub(crate) const fn as_str(&self) -> &str {
         let (bytes, _) = self.buffer.split_at(self.len);
-        debug_assert!(std::str::from_utf8(bytes).is_ok());
+        debug_assert!(core::str::from_utf8(bytes).is_ok());
 
-        unsafe { std::str::from_utf8_unchecked(bytes) }
+        unsafe { core::str::from_utf8_unchecked(bytes) }
     }
 }
 

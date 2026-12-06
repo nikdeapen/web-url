@@ -1,5 +1,5 @@
 use crate::WebUrl;
-use std::fmt::{Debug, Display, Formatter};
+use core::fmt::{Debug, Display, Formatter};
 
 impl AsRef<str> for WebUrl {
     fn as_ref(&self) -> &str {
@@ -8,13 +8,13 @@ impl AsRef<str> for WebUrl {
 }
 
 impl Debug for WebUrl {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Debug::fmt(self.url.as_str(), f)
     }
 }
 
 impl Display for WebUrl {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.pad(self.url.as_str())
     }
 }

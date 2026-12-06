@@ -1,4 +1,5 @@
 use crate::QueryParam;
+use alloc::string::String;
 
 /// A query param that can be written into a URL.
 pub(crate) trait WriteParam: Copy {

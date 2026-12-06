@@ -1,8 +1,10 @@
 use crate::ParseError;
 use crate::ParseError::InvalidUtf8;
+use alloc::borrow::Cow;
+use alloc::string::String;
+use alloc::vec::Vec;
 use enc::Decoder;
 use enc::percent::PercentDecoder;
-use std::borrow::Cow;
 
 /// Decodes the percent-encoded `text`.
 ///

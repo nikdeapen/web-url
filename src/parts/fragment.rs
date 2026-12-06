@@ -1,6 +1,6 @@
 use crate::ParseError::InvalidFragment;
 use crate::{ParseError, parse};
-use std::fmt::{Debug, Display, Formatter};
+use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL fragment.
 ///
@@ -76,13 +76,13 @@ impl<'a> Fragment<'a> {
 }
 
 impl<'a> Debug for Fragment<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Debug::fmt(self.fragment, f)
     }
 }
 
 impl<'a> Display for Fragment<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.pad(self.fragment)
     }
 }

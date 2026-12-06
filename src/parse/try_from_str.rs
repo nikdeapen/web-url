@@ -1,5 +1,5 @@
 use crate::{ParseError, WebUrl};
-use std::str::FromStr;
+use core::str::FromStr;
 
 impl TryFrom<&str> for WebUrl {
     type Error = ParseError;

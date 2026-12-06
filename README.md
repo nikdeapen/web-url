@@ -39,8 +39,20 @@ assert_eq!(url.as_str(), "https://example.com/?page=2");
 
 ## Features
 
-This crate has no features. The dependencies are the [`address`](https://crates.io/crates/address)
-& [`enc`](https://crates.io/crates/enc) crates.
+The dependencies are the [`address`](https://crates.io/crates/address) &
+[`enc`](https://crates.io/crates/enc) crates.
+
+The crate is `no_std` & always needs `alloc`, since a `WebUrl` owns its string. The following
+feature selects what it builds on:
+
+- `std`: Turns on the `std` feature of the re-exported `address` crate, which adds the
+  `std::net::ToSocketAddrs` impls of its endpoint, authority & socket types. (default)
+
+Without `std` the crate builds for targets that have `alloc` but not `std`:
+
+```toml
+web-url = { version = "0.13.0", default-features = false }
+```
 
 ## The URL Format
 

@@ -1,5 +1,11 @@
 # Notes
 
+## Project
+
+- The crate is `no_std` & always needs `alloc`, since nothing in it needs `std`.
+- The `std` feature only turns on the `std` feature of `address`, since `address` is re-exported.
+- Without it, resolving a host through `web_url::address` would need a direct `address` dependency.
+
 ## URLs
 
 - URLs are ASCII-only by design. Other characters must be IDNA or percent encoded.
