@@ -1,7 +1,7 @@
 use crate::WebUrl;
-use std::borrow::Borrow;
-use std::cmp::Ordering;
-use std::hash::{Hash, Hasher};
+use core::borrow::Borrow;
+use core::cmp::Ordering;
+use core::hash::{Hash, Hasher};
 
 impl Ord for WebUrl {
     fn cmp(&self, other: &Self) -> Ordering {

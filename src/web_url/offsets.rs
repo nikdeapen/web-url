@@ -1,5 +1,5 @@
 use crate::web_url::Part;
-use std::ops::Range;
+use core::ops::Range;
 
 /// The offsets of the parts of a web-based URL string.
 #[must_use]

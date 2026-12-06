@@ -2,6 +2,7 @@ use crate::WebUrl;
 use crate::parse::{CanonicalHost, Parts, PrePath, make_octets_uppercase};
 use crate::web_url::{Offsets, Part};
 use address::IPAddress;
+use alloc::string::String;
 
 /// Finalizes the web-based URL from the `parts`.
 ///

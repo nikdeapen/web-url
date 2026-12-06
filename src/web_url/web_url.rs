@@ -1,7 +1,8 @@
 use crate::parse::{CanonicalHost, Parts, PrePath, parse_parts};
 use crate::web_url::{Offsets, Part};
 use address::IPAddress;
-use std::ops::Range;
+use alloc::string::String;
+use core::ops::Range;
 
 /// A web-based URL.
 ///

@@ -1,4 +1,5 @@
 use crate::parse::{DotSegment, Octets, decoded_unreserved_len, write_decoded_unreserved};
+use alloc::string::String;
 
 /// Gets the length of the canonical form of the `path`.
 ///

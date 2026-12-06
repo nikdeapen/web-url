@@ -1,6 +1,6 @@
 use crate::ParseError::InvalidQuery;
 use crate::{ParseError, parse};
-use std::fmt::{Debug, Display, Formatter};
+use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL query.
 ///
@@ -76,13 +76,13 @@ impl<'a> Query<'a> {
 }
 
 impl<'a> Debug for Query<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Debug::fmt(self.query, f)
     }
 }
 
 impl<'a> Display for Query<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.pad(self.query)
     }
 }

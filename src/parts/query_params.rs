@@ -1,5 +1,5 @@
 use crate::{PieceIterator, Query, QueryParam};
-use std::iter::FusedIterator;
+use core::iter::FusedIterator;
 
 impl<'a> Query<'a> {
     //! Params

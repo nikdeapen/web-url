@@ -1,4 +1,4 @@
-use std::iter::FusedIterator;
+use core::iter::FusedIterator;
 
 /// An iterator over the separated pieces of a string.
 #[must_use]

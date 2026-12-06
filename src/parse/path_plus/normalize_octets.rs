@@ -1,5 +1,6 @@
 use crate::is_unreserved;
 use crate::parse::is_valid_chars;
+use alloc::string::String;
 use enc::hex::HexDecoder;
 
 /// Gets the length of the `text` with the octets of its unreserved chars decoded.

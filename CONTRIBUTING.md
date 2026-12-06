@@ -14,6 +14,7 @@ cargo fmt --all -- --check
 cargo test
 cargo clippy --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+cargo check --no-default-features --target thumbv7em-none-eabihf
 cargo fmt --manifest-path fuzz/Cargo.toml -- --check
 cargo clippy --manifest-path fuzz/Cargo.toml -- -D warnings
 ```

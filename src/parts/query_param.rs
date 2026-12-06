@@ -1,8 +1,8 @@
 use crate::ParseError::InvalidQueryParam;
 use crate::{ParseError, form_decode, parse};
-use std::borrow::Cow;
-use std::fmt::{Alignment, Debug, Display, Formatter, Write};
-use std::iter::once;
+use alloc::borrow::Cow;
+use core::fmt::{Alignment, Debug, Display, Formatter, Write};
+use core::iter::once;
 
 /// A web-based URL query parameter.
 ///
@@ -179,7 +179,7 @@ impl<'a> QueryParam<'a> {
     //! The name & value are separate strings, so these write the joined param without building it.
 
     /// Writes the `s` to `f` with the escapes of the `str` debug output, without the quotes.
-    fn write_escaped(f: &mut Formatter<'_>, s: &str) -> std::fmt::Result {
+    fn write_escaped(f: &mut Formatter<'_>, s: &str) -> core::fmt::Result {
         for c in s.chars() {
             // The `str` debug output leaves the '\'' char as it is, which `escape_debug` does not.
             if c == '\'' {
@@ -192,7 +192,7 @@ impl<'a> QueryParam<'a> {
     }
 
     /// Writes the `name` & `value` joined by an '=' char to `f`, as `Formatter::pad` would.
-    fn pad_joined(f: &mut Formatter<'_>, name: &str, value: &str) -> std::fmt::Result {
+    fn pad_joined(f: &mut Formatter<'_>, name: &str, value: &str) -> core::fmt::Result {
         let len: usize = name.chars().count() + 1 + value.chars().count();
         let len: usize = f.precision().map_or(len, |precision| precision.min(len));
         let padding: usize = f.width().map_or(0, |width| width.saturating_sub(len));
@@ -214,7 +214,7 @@ impl<'a> QueryParam<'a> {
 }
 
 impl<'a> Debug for QueryParam<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         let Some(value) = self.value else {
             return Debug::fmt(self.name, f);
         };
@@ -227,7 +227,7 @@ impl<'a> Debug for QueryParam<'a> {
 }
 
 impl<'a> Display for QueryParam<'a> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         let Some(value) = self.value else {
             return f.pad(self.name);
         };

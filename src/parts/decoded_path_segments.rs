@@ -1,6 +1,6 @@
 use crate::{ParseError, Path, PathSegments, percent_decode};
-use std::borrow::Cow;
-use std::iter::FusedIterator;
+use alloc::borrow::Cow;
+use core::iter::FusedIterator;
 
 impl<'a> Path<'a> {
     //! Decoded Segments

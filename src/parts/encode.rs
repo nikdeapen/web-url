@@ -1,3 +1,4 @@
+use alloc::string::String;
 use enc::hex::HexEncoder;
 use enc::percent::{PercentEncoder, SpecialSet};
 use enc::{Encoder, StringEncoder};

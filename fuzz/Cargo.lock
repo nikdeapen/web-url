@@ -49,9 +49,9 @@ dependencies = [
 
 [[package]]
 name = "enc"
-version = "0.21.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce6c74e1a1f3c4be56086b76ba684f7bfdf2f4dc49a18c9716e0695a1c489af5"
+checksum = "7f48d13e7dabff8e10fd0fbc0946f9fd5ece925f4f3692275fc25976175eccc7"
 
 [[package]]
 name = "find-msvc-tools"
