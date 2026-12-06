@@ -1,6 +1,6 @@
 use crate::ParseError;
 use crate::ParseError::InvalidHost;
-use address::{Domain, IPAddress, IPv4Address, IPv6Address};
+use address::{DomainRef, IPAddress, IPv4Address, IPv6Address};
 use std::str::FromStr;
 
 /// Splits the `authority` into the host string & the port string, which is empty or starts with
@@ -26,7 +26,7 @@ pub(crate) fn parse_host(host: &str) -> Result<Option<IPAddress>, ParseError> {
         Ok(Some(ip.to_ip()))
     } else if let Ok(ip) = IPv4Address::from_str(host) {
         Ok(Some(ip.to_ip()))
-    } else if Domain::is_valid_name_ignore_case_str(host) {
+    } else if DomainRef::is_valid_name_ignore_case(host) {
         Ok(None)
     } else {
         Err(InvalidHost)
@@ -83,6 +83,17 @@ mod tests {
             ("Local!Host", Err(InvalidHost)),
             // The `xn--` ACE prefix has consecutive hyphens, which requires `address` >= 0.19.
             ("xn--bcher-kva.example", Ok(None)),
+            // Underscores are valid in a domain name, which requires `address` >= 0.25.
+            ("my_service", Ok(None)),
+            ("_sip._tcp.example.com", Ok(None)),
+            // The final label of a domain name cannot be a hex number, which requires `address` >=
+            // 0.25.
+            ("0x7f000001", Err(InvalidHost)),
+            ("127.0.0.0x1", Err(InvalidHost)),
+            ("example.0X7F", Err(InvalidHost)),
+            ("example.0x", Err(InvalidHost)),
+            ("0x7f.com", Ok(None)),
+            ("example.0xyz", Ok(None)),
         ];
         for (host, expected) in test_cases {
             let result: Result<Option<IPAddress>, ParseError> = parse_host(host);

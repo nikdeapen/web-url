@@ -20,5 +20,5 @@ module_inception = "allow"
 must_use_candidate = "warn"
 
 [dependencies]
-address = "0.24.0"
+address = "0.28.0"
 enc = { version = "0.21.0", default-features = false, features = ["percent"] }

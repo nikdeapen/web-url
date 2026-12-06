@@ -74,6 +74,11 @@ mod tests {
                 "https://xn--bcher-kva.example",
                 HostRef::Domain(DomainRef::try_from("xn--bcher-kva.example").unwrap()),
             ),
+            // Underscores are valid in a domain name, which requires `address` >= 0.25.
+            (
+                "https://my_service",
+                HostRef::Domain(DomainRef::try_from("my_service").unwrap()),
+            ),
             (
                 "https://127.0.0.1",
                 HostRef::IPAddress(IPv4Address::LOCALHOST.to_ip()),
