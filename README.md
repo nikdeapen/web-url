@@ -74,6 +74,9 @@ in the canonical `address` form (`[0:0:0:0:0:0:0:1]` -> `[::1]`), an empty port 
 with its ':', a port with leading zeros is rewritten, & a URL parsed without a path gets the path
 '/'.
 
+The normalization never depends on the scheme. A default port is kept as written, so
+`http://host:80/` & `http://host/` are different URLs.
+
 The path is normalized by the [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2)
 rules:
 
@@ -90,12 +93,43 @@ In the query & fragment a percent-encoded octet only has its hex digits uppercas
 Parsing with `TryFrom<String>` reuses the allocation when the URL is already normalized & recovers
 the original string on error.
 
+## Default Ports
+
+The default port of a scheme is opt-in, since a URL keeps its port as written:
+
+- `Scheme::default_port` gets the default port of a known scheme: `http`, `https`, `ws`, `wss`, &
+  `ftp`. More schemes may become known in a later version.
+- `WebUrl::port_or_default` gets the port, or the default port of the scheme if the URL has no port.
+- `WebUrl::remove_default_port` removes the port if it is the default port of the scheme. The port
+  is not kept removed, so a later mutation can set it again.
+
+URLs are still equal by their strings, so two URLs that differ by a default port are equal once it
+is removed from both:
+
+```rust
+use std::str::FromStr;
+use web_url::WebUrl;
+
+let explicit = WebUrl::from_str("https://example.com:443/").unwrap();
+let implicit = WebUrl::from_str("https://example.com/").unwrap();
+assert_ne!(explicit, implicit);
+
+assert_eq!(explicit.port(), Some(443));
+assert_eq!(implicit.port(), None);
+assert_eq!(implicit.port_or_default(), Some(443));
+
+let explicit = explicit.without_default_port();
+assert_eq!(explicit.as_str(), "https://example.com/");
+assert_eq!(explicit, implicit);
+```
+
 ## Component Types
 
 The component types are borrowed, validated views. The `WebUrl` accessors return them borrowing from
 the URL string & they can also be created from their own strings.
 
-- `Scheme`: A lowercase URL scheme, with `HTTP` & `HTTPS` constants.
+- `Scheme`: A lowercase URL scheme, with `HTTP` & `HTTPS` constants & the default port of a known
+  scheme.
 - `Path`: A URL path starting with '/', with an iterator for its segments.
 - `Query`: A URL query starting with '?', with an iterator for its `QueryParam`s.
 - `QueryParam`: A query parameter with a name & an optional value.
@@ -158,15 +192,16 @@ URLs can be mutated in place & every mutation keeps the URL normalized:
 
 - `set_scheme`, `set_host`, `set_port`, `set_path`, `set_query`, & `set_fragment` set their
   component. The port, query, & fragment are removed by setting them to `None`.
+- `remove_default_port` removes the port if it is the default port of the scheme.
 - `add_param` appends a query parameter, `remove_params` removes every parameter with a name, &
   `replace_params` replaces every parameter with a name with a single parameter.
 - A parameter name is matched as it appears in the URL, without decoding it. The hex digits of a
   percent-encoded octet match in either letter case, so the name `%2f` matches `%2F`.
 
-The `with_scheme`, `with_host`, `with_port`, `with_path`, `with_query`, `with_fragment`,
-`with_param`, `without_params`, & `with_replaced_params` variants chain on owned URLs. The decoded
-mutations chain with `with_decoded_segment`, `with_decoded_param`, `without_decoded_params`, &
-`with_replaced_decoded_params`.
+The `with_scheme`, `with_host`, `with_port`, `without_default_port`, `with_path`, `with_query`,
+`with_fragment`, `with_param`, `without_params`, & `with_replaced_params` variants chain on owned
+URLs. The decoded mutations chain with `with_decoded_segment`, `with_decoded_param`,
+`without_decoded_params`, & `with_replaced_decoded_params`.
 
 ## Reference Resolution
 

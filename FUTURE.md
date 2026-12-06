@@ -14,9 +14,8 @@
 
 ## Normalization
 
-- Decide each of these before 1.0, since they change which URLs are equal.
-- Elide ports for known protocols like http.
-- Normalize trailing dots in domain parsing: `example.com.`.
+- Decide the trailing dot of a domain before 1.0, since it changes which URLs are equal.
+    - A host like `example.com.` is rejected now.
 
 ## Serialization
 

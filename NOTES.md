@@ -18,6 +18,9 @@
 - A reference is resolved strictly: `http:x` is a URL with no authority, not a relative path.
 - A relative path with a ':' char in its first segment must start with `./`, like `./a:b`.
 - A resolved reference never keeps the fragment of the base URL.
+- A default port is never removed by the parse, so `http://host:80/` & `http://host/` differ.
+- The normalization never depends on the scheme, so a newly known scheme cannot change equality.
+- Setting the scheme keeps the port as written, even when it is the default port of the scheme.
 
 ## Security
 

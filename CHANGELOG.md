@@ -13,6 +13,20 @@
 
 - Raised the `address` dependency from 0.24 to 0.28. Its types are part of the public API.
 
+### Added
+
+- Added `Scheme::default_port` to get the default port of a known scheme: `http`, `https`, `ws`,
+  `wss`, & `ftp`.
+- Added `WebUrl::port_or_default` to get the port, or the default port of the scheme if the URL has
+  no port.
+- Added `WebUrl::remove_default_port` & `WebUrl::without_default_port` to remove the port if it is
+  the default port of the scheme.
+
+### Other Changes
+
+- Documented that a default port is never removed by the parse, so `http://host:80/` &
+  `http://host/` are different URLs.
+
 ## 0.12.1
 
 ### Added
