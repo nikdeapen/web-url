@@ -111,6 +111,27 @@ impl<'a> Scheme<'a> {
     }
 }
 
+impl<'a> Scheme<'a> {
+    //! Default Port
+
+    /// Gets the default port of the scheme, or `None` if the scheme is not known.
+    ///
+    /// - The schemes with a default port in the WHATWG URL Standard are known.
+    /// - More schemes may become known in a later version.
+    ///
+    /// # WHATWG URL Standard
+    /// <https://url.spec.whatwg.org/#special-scheme>
+    #[must_use]
+    pub const fn default_port(self) -> Option<u16> {
+        match self.scheme.as_bytes() {
+            b"http" | b"ws" => Some(80),
+            b"https" | b"wss" => Some(443),
+            b"ftp" => Some(21),
+            _ => None,
+        }
+    }
+}
+
 impl<'a> Debug for Scheme<'a> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         Debug::fmt(self.scheme, f)
@@ -162,6 +183,30 @@ mod tests {
 
             let result: bool = Scheme::is_valid_ignore_case(scheme);
             assert_eq!(result, *expected_ignore_case, "scheme={}", scheme);
+        }
+    }
+
+    #[test]
+    fn default_port() {
+        let test_cases: &[(&str, Option<u16>)] = &[
+            ("http", Some(80)),
+            ("https", Some(443)),
+            ("ws", Some(80)),
+            ("wss", Some(443)),
+            ("ftp", Some(21)),
+            // The `file` scheme is special in the WHATWG URL Standard but has no default port.
+            ("file", None),
+            // A scheme is matched whole, so a known scheme inside a longer one does not count.
+            ("h", None),
+            ("httpx", None),
+            ("xhttp", None),
+            ("http+unix", None),
+            ("custom", None),
+        ];
+
+        for (scheme, expected) in test_cases {
+            let result: Option<u16> = Scheme::new(scheme).unwrap().default_port();
+            assert_eq!(result, *expected, "scheme={}", scheme);
         }
     }
 }
