@@ -1,0 +1,57 @@
+# Schemes
+"http://"
+"https://"
+"ws://"
+"ftp://"
+"a+b-c.d://"
+"://"
+
+# Hosts
+"example.com"
+"xn--bcher-kva"
+"_service._tcp"
+"0x1f"
+"127.0.0.1"
+"127.0.0.01"
+"[::1]"
+"[0:0:0:0:0:0:0:1]"
+"[::ffff:1.2.3.4]"
+"user:pass@"
+
+# Ports
+":0"
+":80"
+":080"
+":443"
+":65535"
+":65536"
+
+# Paths
+"/./"
+"/../"
+"/.."
+"//"
+"%2e"
+"%2E%2e"
+"%2f"
+"%2F"
+
+# Octets
+"%41"
+"%7e"
+"%20"
+"%25"
+"%c3%a9"
+"%ff"
+"%zz"
+
+# Queries & fragments
+"?"
+"#"
+"&"
+"="
+"+"
+"?a=1&b"
+
+# The separator of the two inputs of a target
+"\x0a"
