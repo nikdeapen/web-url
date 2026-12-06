@@ -24,9 +24,15 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
   test:
-    name: Test
+    name: Test (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: default, features: "" }
+          - { name: all, features: "--all-features" }
     steps:
       - name: Git Checkout
         uses: actions/checkout@v7
@@ -37,13 +43,13 @@ jobs:
       - name: Cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: test
+          key: test-${{ matrix.name }}
       - name: Test
-        run: cargo test --locked --verbose
+        run: cargo test --locked --verbose ${{ matrix.features }}
       - name: Lint
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets ${{ matrix.features }} -- -D warnings
       - name: Docs
-        run: cargo doc --locked --no-deps
+        run: cargo doc --locked ${{ matrix.features }} --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
   msrv:
@@ -82,7 +88,9 @@ jobs:
         with:
           key: no_std
       - name: Check
-        run: cargo check --locked --no-default-features --target thumbv7em-none-eabihf
+        run: |
+          cargo check --locked --no-default-features --target thumbv7em-none-eabihf
+          cargo check --locked --no-default-features --features serde --target thumbv7em-none-eabihf
         env:
           RUSTFLAGS: -D warnings
   fuzz:

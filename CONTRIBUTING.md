@@ -11,10 +11,11 @@ The `master` branch is protected, so every change is made on a branch & merged w
 
 ```sh
 cargo fmt --all -- --check
-cargo test
-cargo clippy --all-targets -- -D warnings
-RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+cargo test --all-features
+cargo clippy --all-targets --all-features -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
 cargo check --no-default-features --target thumbv7em-none-eabihf
+cargo check --no-default-features --features serde --target thumbv7em-none-eabihf
 cargo fmt --manifest-path fuzz/Cargo.toml -- --check
 cargo clippy --manifest-path fuzz/Cargo.toml -- -D warnings
 ```

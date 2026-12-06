@@ -345,6 +345,7 @@ version = "0.13.0"
 dependencies = [
  "address",
  "enc",
+ "serde",
 ]
 
 [[package]]
