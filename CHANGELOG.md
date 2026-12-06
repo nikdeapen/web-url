@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking Changes: API
+
+- Raised the `address` dependency from 0.28 to 0.29. Its types are part of the public API.
+
 ### Added
 
 - Added `no_std` support. The crate always needs `alloc`, since a `WebUrl` owns its string.

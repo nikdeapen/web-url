@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "address"
-version = "0.28.0"
+version = "0.29.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "219226c0d1e7d15cd783cf9a17f118b852a307b3ffd2a026470236ee0da2ab6b"
+checksum = "b44f778bfb53ade1801b516330ba512e4545207535c511149fcd65d5aaddca23"
 dependencies = [
  "idna",
  "serde",
