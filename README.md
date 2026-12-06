@@ -107,7 +107,8 @@ In the query & fragment a percent-encoded octet only has its hex digits uppercas
 `?q=%C3%A9`). No octet is decoded there, so `?%7E` & `?~` stay distinct.
 
 Parsing with `TryFrom<String>` reuses the allocation when the URL is already normalized & recovers
-the original string on error.
+the original string on error. Parsing bytes with `WebUrl::parse` skips the UTF-8 check, since a URL
+is ASCII.
 
 ## Default Ports
 

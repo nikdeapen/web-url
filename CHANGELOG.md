@@ -8,6 +8,8 @@
 
 ### Added
 
+- Added `WebUrl::parse` to parse a URL from bytes. A URL is ASCII, so the bytes are never checked as
+  UTF-8.
 - Added `no_std` support. The crate always needs `alloc`, since a `WebUrl` owns its string.
 - Added the `std` feature, which is on by default. It turns on the `std` feature of `address`, so
   the re-exported types keep their `std::net::ToSocketAddrs` impls.

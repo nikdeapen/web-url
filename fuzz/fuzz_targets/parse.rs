@@ -1,6 +1,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use std::borrow::Cow;
 use std::str::FromStr;
 use web_url::ParseError::{
     InvalidFragment, InvalidHost, InvalidPath, InvalidPort, InvalidQuery, InvalidScheme,
@@ -15,16 +16,18 @@ use web_url::{InvalidUrlError, ParseError, WebUrl};
 type Parts = [String; 6];
 
 fuzz_target!(|data: &[u8]| {
-    if let Ok(text) = std::str::from_utf8(data) {
-        let expected: Result<Parts, ParseError> = normalize(text);
-        let url: Result<WebUrl, ParseError> = WebUrl::from_str(text);
-        assert_eq!(url.as_ref().map(parts_of).map_err(|error| *error), expected);
-        assert_eq!(WebUrl::try_from(text), url);
-        check_string(text, &url);
+    // A byte that is not ASCII is invalid in every part, so the U+FFFD of an invalid UTF-8 sequence
+    // gets the same error.
+    let text: Cow<str> = String::from_utf8_lossy(data);
+    let expected: Result<Parts, ParseError> = normalize(&text);
+    let url: Result<WebUrl, ParseError> = WebUrl::parse(data);
+    assert_eq!(url.as_ref().map(parts_of).map_err(|error| *error), expected);
+    assert_eq!(WebUrl::from_str(&text), url);
+    assert_eq!(WebUrl::try_from(text.as_ref()), url);
+    check_string(&text, &url);
 
-        if let Ok(url) = url {
-            check_url(&url);
-        }
+    if let Ok(url) = url {
+        check_url(&url);
     }
 });
 
