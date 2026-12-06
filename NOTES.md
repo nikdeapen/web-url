@@ -21,6 +21,7 @@
 - A space in decoded text is written as `%20`, which is a space in a path & in a query parameter.
 - A decoded `.` or `..` path segment cannot be written, since `%2e` is equivalent to a '.' char.
 - A segment added to a path that ends with a '/' replaces its empty last segment.
+- The user info runs to the last '@' char of the authority, so an '@' char in it must be `%40`.
 - A reference is resolved strictly: `http:x` is a URL with no authority, not a relative path.
 - A relative path with a ':' char in its first segment must start with `./`, like `./a:b`.
 - A resolved reference never keeps the fragment of the base URL.
@@ -37,6 +38,9 @@
 - User info is rejected rather than dropped, since dropping it would hide that it is gone.
 - Parsing will keep rejecting user info, since code can rely on the rejection as a safety check.
 - `InvalidUrlError` removes the user info from the URL in its `Debug` output.
+- `WebUrl::parse_with_user_info` splits the user info off, so the URL that is left never holds it.
+- The `Debug` output of a `UserInfo` never shows its password & it has no `Display` output.
+- The username is still shown in its `Debug` output, & some services put a token there.
 - A serde error only shows the message of the `ParseError`, so it never shows the URL.
 - The rest of the URL is still printed, so a secret in the path or query can leak.
 - Decoded text can have any char, like a '/' or a NUL, so it is not safe to use as a file name.

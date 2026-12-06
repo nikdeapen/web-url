@@ -13,6 +13,7 @@ use core::ops::Range;
 /// - The `port`, `query`, & `fragment` are all optional.
 /// - The `path` will not be empty & will always start with a '/'.
 /// - The URL will never have user info, like the `user:pass@` of `https://user:pass@host/`.
+/// - The user info can be split off with [WebUrl::parse_with_user_info].
 #[must_use]
 #[derive(Clone)]
 pub struct WebUrl {
