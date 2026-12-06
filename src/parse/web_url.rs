@@ -3,6 +3,28 @@ use crate::{InvalidUrlError, ParseError, WebUrl};
 use alloc::string::String;
 use core::str::FromStr;
 
+impl WebUrl {
+    //! Parse
+
+    /// Parses a [WebUrl] from the `text`.
+    ///
+    /// A web-based URL is ASCII, so the `text` is checked as ASCII rather than as UTF-8.
+    ///
+    /// # Errors
+    /// - The [ParseError] of the first invalid part, the same as `from_str` gives for the `text`.
+    /// - A byte that is not ASCII is invalid in every part, even in an invalid UTF-8 sequence.
+    pub fn parse(text: &[u8]) -> Result<Self, ParseError> {
+        if text.is_ascii() {
+            let text: &str = unsafe { core::str::from_utf8_unchecked(text) };
+            Self::from_str(text)
+        } else {
+            // A char that is not ASCII is invalid in every part, so this fails & builds no URL.
+            // Each invalid UTF-8 sequence is replaced by U+FFFD, which is not ASCII either.
+            Self::from_str(&String::from_utf8_lossy(text))
+        }
+    }
+}
+
 impl FromStr for WebUrl {
     type Err = ParseError;
 
@@ -166,6 +188,11 @@ mod tests {
                 url.as_ref().map(WebUrl::as_str).map_err(|error| *error);
             assert_eq!(result, *expected, "try_from(&str) input={}", input);
 
+            let url: Result<WebUrl, ParseError> = WebUrl::parse(input.as_bytes());
+            let result: Result<&str, ParseError> =
+                url.as_ref().map(WebUrl::as_str).map_err(|error| *error);
+            assert_eq!(result, *expected, "parse input={}", input);
+
             let url: Result<WebUrl, InvalidUrlError> = WebUrl::try_from(input.to_string());
             let result: Result<&str, ParseError> =
                 url.as_ref().map(WebUrl::as_str).map_err(|error| {
@@ -173,6 +200,29 @@ mod tests {
                     error.error()
                 });
             assert_eq!(result, *expected, "try_from(String) input={}", input);
+        }
+    }
+
+    #[test]
+    fn parse_not_ascii() {
+        // A byte that is not ASCII is invalid in every part, so the error is the one of its part.
+        let test_cases: &[(&[u8], ParseError)] = &[
+            (b"\xffhttp://host/", InvalidScheme),
+            (b"http://\xff@host/", UserInfoNotSupported),
+            (b"http://ho\xffst/", InvalidHost),
+            (b"http://host:8\xff/", InvalidPort),
+            (b"http://host/\xff", InvalidPath),
+            (b"http://host/?\xff", InvalidQuery),
+            (b"http://host/#\xff", InvalidFragment),
+            // A char that is valid UTF-8 is invalid in the same way.
+            (b"http://h\xc3\xa9/", InvalidHost),
+            (b"http://host/caf\xc3\xa9", InvalidPath),
+            // An invalid part before the byte is still the error.
+            (b"http://host:x/\xff", InvalidPort),
+        ];
+        for (input, expected) in test_cases {
+            let result: Result<WebUrl, ParseError> = WebUrl::parse(input);
+            assert_eq!(result, Err(*expected), "input={}", input.escape_ascii());
         }
     }
 
