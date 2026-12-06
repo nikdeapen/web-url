@@ -105,6 +105,34 @@ jobs:
         run: cargo fmt --manifest-path fuzz/Cargo.toml -- --check
       - name: Lint
         run: cargo clippy --locked --manifest-path fuzz/Cargo.toml -- -D warnings
+  minimal_versions:
+    name: Minimal Versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Git Checkout
+        uses: actions/checkout@v7
+      - name: Install Nightly Rust
+        uses: dtolnay/rust-toolchain@nightly
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Resolve
+        run: cargo +nightly update -Z direct-minimal-versions
+      - name: Test
+        run: cargo test --locked --all-features
+  latest_versions:
+    name: Latest Versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Git Checkout
+        uses: actions/checkout@v7
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Resolve
+        run: cargo update
+      - name: Test
+        run: cargo test --locked --all-features
   docs_rs:
     name: Docs.rs
     runs-on: ubuntu-latest
@@ -127,7 +155,7 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [ fmt, test, msrv, no_std, fuzz ]
+    needs: [ fmt, test, msrv, no_std, fuzz, minimal_versions, latest_versions ]
     if: always()
     steps:
       - name: Check Results
@@ -137,3 +165,5 @@ jobs:
           test "${{ needs.msrv.result }}" = "success"
           test "${{ needs.no_std.result }}" = "success"
           test "${{ needs.fuzz.result }}" = "success"
+          test "${{ needs.minimal_versions.result }}" = "success"
+          test "${{ needs.latest_versions.result }}" = "success"
