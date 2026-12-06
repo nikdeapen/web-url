@@ -10,6 +10,9 @@ keywords = ["url", "web", "parse", "normalization"]
 categories = ["no-std", "parser-implementations", "web-programming"]
 exclude = [".github/", ".idea/", ".gitignore", "CONTRIBUTING.md", "FUTURE.md", "ISSUES.md"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [lints.rust]
 missing_debug_implementations = "warn"
 missing_docs = "warn"
@@ -21,8 +24,14 @@ must_use_candidate = "warn"
 
 [features]
 default = ["std"]
-std = ["address/std"]
+serde = ["dep:serde", "address/serde"]
+std = ["address/std", "serde?/std"]
 
 [dependencies]
 address = { version = "0.29.0", default-features = false, features = ["alloc"] }
 enc = { version = "0.22.0", default-features = false, features = ["alloc", "percent"] }
+serde = { version = "1.0.121", optional = true, default-features = false, features = ["alloc"] }
+
+[dev-dependencies]
+postcard = { version = "1.1", features = ["alloc"] }
+serde_json = "1.0"

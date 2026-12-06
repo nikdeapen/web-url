@@ -3,8 +3,8 @@
 ## Project
 
 - The crate is `no_std` & always needs `alloc`, since nothing in it needs `std`.
-- The `std` feature only turns on the `std` feature of `address`, since `address` is re-exported.
-- Without it, resolving a host through `web_url::address` would need a direct `address` dependency.
+- The `std` & `serde` features turn on the same features of `address`, since it is re-exported.
+- Without `std`, resolving a host through `web_url::address` needs a direct `address` dependency.
 
 ## URLs
 
@@ -37,5 +37,6 @@
 - User info is rejected rather than dropped, since dropping it would hide that it is gone.
 - Parsing will keep rejecting user info, since code can rely on the rejection as a safety check.
 - `InvalidUrlError` removes the user info from the URL in its `Debug` output.
+- A serde error only shows the message of the `ParseError`, so it never shows the URL.
 - The rest of the URL is still printed, so a secret in the path or query can leak.
 - Decoded text can have any char, like a '/' or a NUL, so it is not safe to use as a file name.

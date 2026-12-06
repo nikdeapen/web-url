@@ -40,13 +40,16 @@ assert_eq!(url.as_str(), "https://example.com/?page=2");
 ## Features
 
 The dependencies are the [`address`](https://crates.io/crates/address) &
-[`enc`](https://crates.io/crates/enc) crates.
+[`enc`](https://crates.io/crates/enc) crates. The following optional feature adds a dependency:
+
+- `serde`: Adds the `Serialize` & `Deserialize` impls of `WebUrl`, which is written as its string in
+  every format & normalized when it is read. It turns on the `serde` feature of `address` too.
 
 The crate is `no_std` & always needs `alloc`, since a `WebUrl` owns its string. The following
 feature selects what it builds on:
 
-- `std`: Turns on the `std` feature of the re-exported `address` crate, which adds the
-  `std::net::ToSocketAddrs` impls of its endpoint, authority & socket types. (default)
+- `std`: Turns on the `std` features of `address` & `serde`. For the re-exported `address` crate,
+  this adds the `std::net::ToSocketAddrs` impls of its endpoint, authority & socket types. (default)
 
 Without `std` the crate builds for targets that have `alloc` but not `std`:
 
