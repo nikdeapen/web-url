@@ -4,10 +4,16 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"
     commit-message:
-      prefix: "[cargo]"
+      prefix: "[cargo] "
   - package-ecosystem: cargo
-    directory: /
+    directories:
+      - /
+      - /fuzz
     schedule:
       interval: monthly
     groups:
@@ -15,4 +21,4 @@ updates:
         patterns:
           - "*"
     commit-message:
-      prefix: "[cargo]"
+      prefix: "[cargo] "
