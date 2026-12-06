@@ -21,6 +21,9 @@
 - A default port is never removed by the parse, so `http://host:80/` & `http://host/` differ.
 - The normalization never depends on the scheme, so a newly known scheme cannot change equality.
 - Setting the scheme keeps the port as written, even when it is the default port of the scheme.
+- A host with a trailing dot is rejected, so `example.com.` is not a valid host.
+- The dot is not removed, since `example.com.` & `example.com` are different origins to a browser.
+- Accepting a trailing dot is up to the `address` crate, since the host is its domain type.
 
 ## Security
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 ### Breaking Changes: Parsing
 
@@ -26,6 +26,8 @@
 
 - Documented that a default port is never removed by the parse, so `http://host:80/` &
   `http://host/` are different URLs.
+- Documented that a host with a trailing dot is rejected, so `http://example.com./` is an
+  `InvalidHost` error.
 
 ## 0.12.1
 
