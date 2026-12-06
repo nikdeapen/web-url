@@ -2,7 +2,6 @@
 
 ## Project
 
-- Add a CI job that tests with the latest & the minimal dependency versions.
 - Add a `cargo semver-checks` CI job after 1.0.
 
 ## URLs
