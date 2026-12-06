@@ -66,6 +66,26 @@ jobs:
           key: msrv
       - name: Check
         run: cargo check --locked --all-features
+  fuzz:
+    name: Fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Git Checkout
+        uses: actions/checkout@v7
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: fuzz
+          workspaces: fuzz
+      - name: Format
+        run: cargo fmt --manifest-path fuzz/Cargo.toml -- --check
+      - name: Lint
+        run: cargo clippy --locked --manifest-path fuzz/Cargo.toml -- -D warnings
   docs_rs:
     name: Docs.rs
     runs-on: ubuntu-latest
@@ -88,7 +108,7 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [ fmt, test, msrv ]
+    needs: [ fmt, test, msrv, fuzz ]
     if: always()
     steps:
       - name: Check Results
@@ -96,3 +116,4 @@ jobs:
           test "${{ needs.fmt.result }}" = "success"
           test "${{ needs.test.result }}" = "success"
           test "${{ needs.msrv.result }}" = "success"
+          test "${{ needs.fuzz.result }}" = "success"

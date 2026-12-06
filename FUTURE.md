@@ -16,7 +16,3 @@
 
 - Add a `parse(&[u8])` entry point like the `address` types; URLs are ASCII, so no UTF-8 pass.
 - Add an optional `serde` feature like the `address` crate has.
-
-## Testing
-
-- Add fuzz targets for the parse & normalize invariants, like the `address` crate has.

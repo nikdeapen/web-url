@@ -12,3 +12,8 @@ debug/
 target/
 **/*.rs.bk
 *.pdb
+
+# Fuzz
+fuzz/artifacts/
+fuzz/corpus/
+fuzz/coverage/
