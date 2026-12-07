@@ -8,6 +8,8 @@ use core::iter::once;
 ///
 /// - The `name` may be empty.
 /// - The `value` may be empty or absent.
+/// - The `name` never has a '=' or '&' char & the `value` never has a '&' char.
+/// - Those chars are written as their octets instead, like `%3D` & `%26`.
 ///
 /// # WHATWG
 /// The `name=value` convention comes from `application/x-www-form-urlencoded`, not RFC 3986.
@@ -85,6 +87,7 @@ impl<'a> QueryParam<'a> {
     /// The `param` must be valid.
     #[inline]
     pub const unsafe fn new_unchecked(param: &'a str) -> Self {
+        // A valid param split at its first '=' char is a valid name & value.
         let (name, value) = Self::split(param);
         unsafe { Self::from_parts_unchecked(name, value) }
     }
@@ -307,6 +310,28 @@ mod tests {
 
             let param: QueryParam = unsafe { QueryParam::new_unchecked(input) };
             assert_eq!((param.name, param.value), *expected, "input={}", input);
+        }
+    }
+
+    #[test]
+    fn from_parts() {
+        // The name can't have a '=' char, which `new` splits at, so it is only checked here.
+        let test_cases: &[(ParamParts, bool)] = &[
+            (("a", None), true),
+            (("a", Some("b=c")), true),
+            (("%3D", Some("%26")), true),
+            (("a=b", None), false),
+            (("a&b", None), false),
+            (("a", Some("b&c")), false),
+            (("a b", None), false),
+            (("a", Some("%zz")), false),
+        ];
+        for ((name, value), expected) in test_cases {
+            let result: bool = QueryParam::from_parts(name, *value).is_ok();
+            assert_eq!(result, *expected, "name={} value={:?}", name, value);
+            let is_valid: bool =
+                QueryParam::is_valid_name(name) && value.is_none_or(QueryParam::is_valid_value);
+            assert_eq!(is_valid, *expected, "name={} value={:?}", name, value);
         }
     }
 

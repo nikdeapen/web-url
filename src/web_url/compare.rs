@@ -29,7 +29,7 @@ impl Hash for WebUrl {
     }
 }
 
-/// The `Borrow` contract holds since `Eq`, `Ord`, & `Hash` all delegate to the URL string.
+/// The [Borrow] contract holds since [Eq], [Ord], & [Hash] all delegate to the URL string.
 impl Borrow<str> for WebUrl {
     fn borrow(&self) -> &str {
         self.as_str()
@@ -79,11 +79,11 @@ mod tests {
             ("http://host:/", "http://host/"),
             ("http://host:080?q", "http://host:80/?q"),
         ];
-        for (a, b) in test_cases {
-            let a: WebUrl = WebUrl::from_str(a).unwrap();
-            let b: WebUrl = WebUrl::from_str(b).unwrap();
-            assert_eq!(a, b);
-            assert_eq!(hash_of(&a), hash_of(&b), "a={} b={}", a, b);
+        for (input_a, input_b) in test_cases {
+            let a: WebUrl = WebUrl::from_str(input_a).unwrap();
+            let b: WebUrl = WebUrl::from_str(input_b).unwrap();
+            assert_eq!(a, b, "a={} b={}", input_a, input_b);
+            assert_eq!(hash_of(&a), hash_of(&b), "a={} b={}", input_a, input_b);
         }
     }
 
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn borrow() {
-        let mut set: HashSet<WebUrl> = HashSet::new();
+        let mut set: HashSet<WebUrl> = HashSet::default();
         set.insert(WebUrl::from_str("https://example.com").unwrap());
 
         assert!(set.contains("https://example.com/"));

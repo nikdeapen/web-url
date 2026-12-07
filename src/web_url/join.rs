@@ -16,11 +16,15 @@ impl WebUrl {
     ///
     /// The fragment of this URL is never kept & the resolved URL is normalized.
     ///
-    /// # RFC 3986
-    /// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2>
+    /// # Note
+    /// - A ':' char before the first '/', '?', or '#' char means the `reference` has a scheme.
+    /// - So a relative path like `g:h` is read as a URL, which fails, & is written as `./g:h`.
     ///
     /// # Errors
     /// - The [ParseError] of the resolved URL if it is not a valid web-based URL.
+    ///
+    /// # RFC 3986
+    /// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2>
     pub fn join(&self, reference: &str) -> Result<Self, ParseError> {
         // The kept start of this URL & the `reference` are the resolved URL, not yet normalized.
         // The parser validates the `reference` & removes its dot-segments.

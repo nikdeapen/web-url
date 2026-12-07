@@ -34,21 +34,13 @@ impl WebUrl {
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn set_path(&mut self, path: Path) {
-        // Removing a dot-segment or decoding an octet always shortens the path.
-        // A path already of its canonical length is spliced in directly without building a copy.
         let path: &str = path.as_str();
         let octets: Octets = Octets::of(path);
-        let canonical_len: usize = parse::canonical_path_len(path, octets);
-        let mut canonical: String = String::new();
-        let insert: &str = if canonical_len == path.len() {
-            path
-        } else {
-            canonical.reserve_exact(canonical_len);
-            parse::write_canonical_path(path, &mut canonical);
-            canonical.as_str()
-        };
+        let mut canonical: String = String::default();
+        let insert: &str = Self::canonical_path(path, octets, &mut canonical);
 
-        self.splice(Part::Path, insert);
+        // The path is in its canonical form & its hex digits are made uppercase below.
+        unsafe { self.splice_unchecked(Part::Path, insert) };
 
         // The letter case of the hex digits never changes the length, so it is set in place.
         if octets.has_lowercase {
@@ -66,6 +58,22 @@ impl WebUrl {
     pub fn with_path(mut self, path: Path) -> Self {
         self.set_path(path);
         self
+    }
+
+    /// Gets the canonical form of the `path`, apart from the letter case of its hex digits.
+    ///
+    /// - Removing a dot-segment or decoding an octet always shortens the path.
+    /// - A path already of its canonical length is returned without building a copy.
+    /// - Any other path is written to the `out` string, which is returned.
+    fn canonical_path<'a>(path: &'a str, octets: Octets, out: &'a mut String) -> &'a str {
+        let canonical_len: usize = parse::canonical_path_len(path, octets);
+        if canonical_len == path.len() {
+            path
+        } else {
+            out.reserve_exact(canonical_len);
+            parse::write_canonical_path(path, out);
+            out.as_str()
+        }
     }
 }
 

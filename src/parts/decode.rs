@@ -24,13 +24,14 @@ pub(crate) fn percent_decode(text: &str) -> Result<Cow<'_, str>, ParseError> {
 
 /// Decodes the form-encoded `text`, in which a '+' char is a space.
 ///
-/// The `text` is borrowed when it has no '+' char & no percent-encoded octet.
-///
-/// # WHATWG
-/// <https://url.spec.whatwg.org/#application/x-www-form-urlencoded>
+/// - The `text` is borrowed when it has no '+' char & no percent-encoded octet.
+/// - Invalid UTF-8 is an error, rather than replaced with U+FFFD as the WHATWG decoder does.
 ///
 /// # Errors
 /// - [ParseError::InvalidUtf8] if the decoded text is not valid UTF-8.
+///
+/// # WHATWG
+/// <https://url.spec.whatwg.org/#application/x-www-form-urlencoded>
 pub(crate) fn form_decode(text: &str) -> Result<Cow<'_, str>, ParseError> {
     // Both chars are searched for in one pass, since most text has neither.
     if !text.bytes().any(|c| matches!(c, b'+' | b'%')) {

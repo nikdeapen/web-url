@@ -39,6 +39,9 @@ const HOSTS: &[Piece] = &[
     ("ho st", Err(InvalidHost)),
     // A final label that is a hex number is not a domain name.
     ("0x7f000001", Err(InvalidHost)),
+    // The octal & short forms of an IPv4 address are rejected.
+    ("010.0.0.1", Err(InvalidHost)),
+    ("127.1", Err(InvalidHost)),
     // A trailing dot is rejected rather than removed.
     ("host.example.", Err(InvalidHost)),
     ("[::1", Err(InvalidHost)),
@@ -153,6 +156,36 @@ fn parse() {
             "try_from input={}",
             input
         );
+
+        let result: Result<WebUrl, ParseError> = WebUrl::parse(input.as_bytes());
+        assert_eq!(result.map(String::from), expected, "parse input={}", input);
+    }
+}
+
+#[test]
+fn parse_with_user_info() {
+    for index in 0..url_count() {
+        let (input, expected) = url_at(index);
+
+        // The `user@` of the host piece is split off & the URL that is left is parsed as usual.
+        let expected: Result<(String, Option<&str>), ParseError> =
+            match input.split_once("://user@") {
+                Some((scheme, rest)) => {
+                    let url: String = format!("{}://{}", scheme, rest);
+                    WebUrl::from_str(url.as_str()).map(|url| (String::from(url), Some("user")))
+                }
+                None => expected.map(|parts| (parts.concat(), None)),
+            };
+
+        let result: Result<(String, Option<&str>), ParseError> =
+            WebUrl::parse_with_user_info(input.as_bytes()).map(|(url, user_info)| {
+                assert!(user_info.is_none_or(|user_info| user_info.password().is_none()));
+                (
+                    String::from(url),
+                    user_info.map(|user_info| user_info.username()),
+                )
+            });
+        assert_eq!(result, expected, "input={}", input);
     }
 }
 

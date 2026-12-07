@@ -5,6 +5,9 @@ impl<'a> Path<'a> {
     //! Segments
 
     /// Gets the segments.
+    ///
+    /// - The path `/` has one empty segment.
+    /// - A path that ends with a '/' has an empty last segment.
     pub const fn segments(self) -> PathSegments<'a> {
         PathSegments {
             pieces: PieceIterator::new(self.value(), b'/'),
@@ -67,6 +70,20 @@ mod tests {
         for (path, expected) in test_cases {
             let path: Path = Path::new(path).unwrap();
             let result: Vec<&str> = path.segments().collect();
+            assert_eq!(result.as_slice(), *expected, "path={}", path);
+        }
+    }
+
+    #[test]
+    fn rev() {
+        let test_cases: &[(&str, &[&str])] = &[
+            ("/", &[""]),
+            ("/a/", &["", "a"]),
+            ("/the/path", &["path", "the"]),
+        ];
+        for (path, expected) in test_cases {
+            let path: Path = Path::new(path).unwrap();
+            let result: Vec<&str> = path.segments().rev().collect();
             assert_eq!(result.as_slice(), *expected, "path={}", path);
         }
     }

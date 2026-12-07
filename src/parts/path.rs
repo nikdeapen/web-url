@@ -6,6 +6,8 @@ use core::fmt::{Debug, Display, Formatter};
 ///
 /// - The `path` string will not be empty and will always start with a '/'.
 /// - The `path` value (after the '/') may be empty.
+/// - A path made with `new` is not normalized, so it may have dot-segments like `/a/../b`.
+/// - Only the path of a [WebUrl](crate::WebUrl) is in its canonical form.
 ///
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.3>
@@ -130,5 +132,25 @@ mod tests {
             let result: bool = Path::is_valid(path);
             assert_eq!(result, *expected, "path={}", path);
         }
+    }
+
+    #[test]
+    fn value() {
+        let test_cases: &[(&str, &str)] = &[("/", ""), ("/a/b", "a/b")];
+        for (input, expected) in test_cases {
+            let value: Path = Path::new(input).unwrap();
+            assert_eq!(value.as_str(), *input, "input={}", input);
+            assert_eq!(value.value(), *expected, "input={}", input);
+        }
+    }
+
+    #[test]
+    fn fmt() {
+        // The display is padded like a string & the debug output is the quoted string.
+        let value: Path = Path::new("/a/b").unwrap();
+        assert_eq!(format!("{}", value), "/a/b");
+        assert_eq!(format!("{:>6}", value), "  /a/b");
+        assert_eq!(format!("{:<6}|", value), "/a/b  |");
+        assert_eq!(format!("{:?}", value), "\"/a/b\"");
     }
 }

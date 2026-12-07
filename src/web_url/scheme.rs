@@ -23,11 +23,14 @@ impl WebUrl {
 
     /// Sets the `scheme`.
     ///
+    /// - The port is kept as it is, so `http://host:80/` becomes `https://host:80/`.
+    /// - A default port can then be removed with `remove_default_port`.
+    ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn set_scheme(&mut self, scheme: Scheme) {
         // A scheme is always lowercase, which is the normalized form.
-        self.splice(Part::Scheme, scheme.as_str());
+        unsafe { self.splice_unchecked(Part::Scheme, scheme.as_str()) };
 
         debug_assert!(self.is_consistent());
     }

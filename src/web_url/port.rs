@@ -34,9 +34,6 @@ impl WebUrl {
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn set_port<P: Into<Option<u16>>>(&mut self, port: P) {
         let port: Option<u16> = port.into();
-
-        // The port is written with its ':' prefix & without leading zeros, which is the normalized
-        // form. A URL with no port has no ':' either.
         let canonical: parse::CanonicalPort;
         let insert: &str = match port {
             Some(port) => {
@@ -46,7 +43,9 @@ impl WebUrl {
             None => "",
         };
 
-        self.splice(Part::Port, insert);
+        // The port is written with its ':' & without leading zeros, which is the normalized form.
+        // A URL with no port has no ':' either.
+        unsafe { self.splice_unchecked(Part::Port, insert) };
         self.port = port;
 
         debug_assert!(self.is_consistent());

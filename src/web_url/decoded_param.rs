@@ -66,6 +66,7 @@ impl WebUrl {
 }
 
 /// A query param with a decoded name & value, which are percent-encoded as they are written.
+#[must_use]
 #[derive(Copy, Clone, Debug)]
 struct DecodedParam<'a> {
     name: &'a str,

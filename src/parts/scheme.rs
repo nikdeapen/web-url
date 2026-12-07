@@ -119,7 +119,7 @@ impl<'a> Scheme<'a> {
     /// - The schemes with a default port in the WHATWG URL Standard are known.
     /// - More schemes may become known in a later version.
     ///
-    /// # WHATWG URL Standard
+    /// # WHATWG
     /// <https://url.spec.whatwg.org/#special-scheme>
     #[must_use]
     pub const fn default_port(self) -> Option<u16> {
@@ -208,5 +208,15 @@ mod tests {
             let result: Option<u16> = Scheme::new(scheme).unwrap().default_port();
             assert_eq!(result, *expected, "scheme={}", scheme);
         }
+    }
+
+    #[test]
+    fn fmt() {
+        // The display is padded like a string & the debug output is the quoted string.
+        let value: Scheme = Scheme::new("https").unwrap();
+        assert_eq!(format!("{}", value), "https");
+        assert_eq!(format!("{:>7}", value), "  https");
+        assert_eq!(format!("{:<7}|", value), "https  |");
+        assert_eq!(format!("{:?}", value), "\"https\"");
     }
 }

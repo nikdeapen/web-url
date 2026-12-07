@@ -16,32 +16,32 @@ pub(crate) fn canonical_path_len(path: &str, octets: Octets) -> usize {
 
     // A dot spelled `%2e` is the octet of an unreserved char.
     let has_unreserved: bool = octets.unreserved != 0;
-    if !may_have_dot_segment(path, has_unreserved) {
-        return path.len() - 2 * octets.unreserved;
+    if may_have_dot_segment(path, has_unreserved) {
+        canonical_dotted_path_len(path, has_unreserved)
+    } else {
+        path.len() - 2 * octets.unreserved
     }
+}
 
-    // The segments are scanned in reverse so the segments a ".." removes are known without a stack:
-    // a ".." raises the skip count & the next kept segment lowers it.
+/// Gets the length of the canonical form of the `path` that may have a dot-segment.
+///
+/// - The segments are scanned in reverse, so the segments a ".." removes are known without a stack.
+/// - A ".." raises the skip count & the next kept segment lowers it.
+/// - The `has_unreserved` flag is set when the `path` has the octet of an unreserved char.
+fn canonical_dotted_path_len(path: &str, has_unreserved: bool) -> usize {
     let mut len: usize = 0;
     let mut skip: usize = 0;
     for segment in path[1..].rsplit('/') {
         match DotSegment::parse(segment) {
             Some(DotSegment::Single) => {}
             Some(DotSegment::Double) => skip += 1,
-            None => {
-                if skip != 0 {
-                    skip -= 1;
-                } else if has_unreserved {
-                    // The segment is sized with its own fn rather than with `Octets::of`.
-                    // A call to that here measured slower for the URLs that never get here.
-                    len += 1 + decoded_unreserved_len(segment);
-                } else {
-                    len += 1 + segment.len();
-                }
-            }
+            None if skip != 0 => skip -= 1,
+            // The segment is sized with its own fn rather than with `Octets::of`.
+            // A call to that here measured slower for the URLs that never get here.
+            None if has_unreserved => len += 1 + decoded_unreserved_len(segment),
+            None => len += 1 + segment.len(),
         }
     }
-
     len + (ends_with_dot_segment(path) as usize)
 }
 
@@ -56,14 +56,19 @@ pub(crate) fn canonical_path_len(path: &str, octets: Octets) -> usize {
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2>
 pub(crate) fn write_canonical_path(path: &str, url: &mut String) {
-    if !may_have_dot_segment(path, path.contains('%')) {
+    if may_have_dot_segment(path, path.contains('%')) {
+        write_canonical_dotted_path(path, url);
+    } else {
         write_decoded_unreserved(path, url);
-        return;
     }
+}
 
-    // The segments are written as they are scanned & a ".." truncates the last written segment, so
-    // the written path is the segment stack. The truncation never reaches past `start`, which is
-    // what keeps a leading ".." from escaping the path.
+/// Writes the canonical form of the `path` that may have a dot-segment to `url`.
+///
+/// - The segments are written as they are scanned & a ".." truncates the last written segment.
+/// - So the written path is the segment stack.
+/// - The truncation never reaches past `start`, which keeps a leading ".." from escaping the path.
+fn write_canonical_dotted_path(path: &str, url: &mut String) {
     let start: usize = url.len();
     for segment in path[1..].split('/') {
         match DotSegment::parse(segment) {
@@ -79,7 +84,6 @@ pub(crate) fn write_canonical_path(path: &str, url: &mut String) {
             }
         }
     }
-
     if ends_with_dot_segment(path) {
         url.push('/');
     }
@@ -247,7 +251,7 @@ mod tests {
             ("/%7e/%2e%2e/%7e%2f", "/~%2f"),
         ];
         for (path, expected) in test_cases {
-            let mut result: String = String::new();
+            let mut result: String = String::default();
             write_canonical_path(path, &mut result);
             assert_eq!(result, *expected, "path={}", path);
 
@@ -255,9 +259,8 @@ mod tests {
             let len: usize = canonical_path_len(path, Octets::of(path));
             assert_eq!(len, result.len(), "path={}", path);
 
-            // The canonical path is the canonical form, so canonicalizing it again must not change
-            // it.
-            let mut again: String = String::new();
+            // The canonical path is the canonical form, so writing it again must not change it.
+            let mut again: String = String::default();
             write_canonical_path(result.as_str(), &mut again);
             assert_eq!(again, result, "path={}", path);
         }

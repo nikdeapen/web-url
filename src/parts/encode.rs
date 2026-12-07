@@ -5,7 +5,8 @@ use enc::{Encoder, StringEncoder};
 
 /// The encoder for decoded text.
 ///
-/// Only the unreserved chars are left as they are, so the encoded text is valid in any URL part.
+/// - Only the unreserved chars are left as they are.
+/// - So the encoded text is valid in a path segment, a query param, or a fragment.
 ///
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-2.3>

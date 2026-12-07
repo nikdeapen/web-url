@@ -3,22 +3,42 @@ use crate::ParseError::InvalidHost;
 use address::{DomainRef, IPAddress, IPv4Address, IPv6Address};
 use core::str::FromStr;
 
-/// Splits the `authority` into the host string & the port string, which is empty or starts with
-/// the ':'.
+/// Splits the `authority` into the host string & the port string.
 ///
-/// The host will **not** be validated.
+/// - The port string is empty or starts with its ':' char.
+/// - The host will **not** be validated.
 pub(crate) fn split_authority(authority: &str) -> (&str, &str) {
-    // A bracketed host is an IPv6 literal, whose own ':' chars are not the port separator.
-    let bracketed: bool = authority.starts_with('[') && authority.ends_with(']');
-    let host_len: usize = match authority.as_bytes().iter().rposition(|c| *c == b':') {
-        Some(colon) if !bracketed => colon,
-        _ => authority.len(),
+    // The chars are found with byte scans, which measured faster than `str::rfind` here.
+    let bytes: &[u8] = authority.as_bytes();
+    let host_len: usize = match bracketed_host_len(bytes) {
+        Some(host_len) => host_len,
+        None => bytes
+            .iter()
+            .rposition(|c| *c == b':')
+            .unwrap_or(bytes.len()),
     };
     authority.split_at(host_len)
 }
 
-/// Parses the optional IP address from the `host` string. If the host is not an IP address the
-/// domain will be validated (case-insensitively).
+/// Gets the length of the bracketed host that starts the `authority`.
+///
+/// - A bracketed host is an IPv6 literal, whose own ':' chars are not the port separator.
+/// - It ends at its ']' char, when the port or the end of the authority follows that char.
+fn bracketed_host_len(authority: &[u8]) -> Option<usize> {
+    let close: usize = authority
+        .strip_prefix(b"[")?
+        .iter()
+        .position(|c| *c == b']')?;
+    let host_len: usize = "[".len() + close + "]".len();
+    match authority.get(host_len) {
+        None | Some(b':') => Some(host_len),
+        Some(_) => None,
+    }
+}
+
+/// Parses the optional IP address from the `host` string.
+///
+/// A host that is not an IP address is validated as a domain, ignoring the letter case.
 pub(crate) fn parse_host(host: &str) -> Result<Option<IPAddress>, ParseError> {
     if let Some(ip) = host.strip_prefix('[') {
         let ip: &str = ip.strip_suffix(']').ok_or(InvalidHost)?;
@@ -55,8 +75,13 @@ mod tests {
             ("[::1]:", ("[::1]", ":")),
             ("[::1]:80", ("[::1]", ":80")),
             ("[host:port]", ("[host:port]", "")),
+            // The bracketed host ends at its ']' char, so a bad port is still the port.
+            ("[::1]:80]", ("[::1]", ":80]")),
+            ("[::1]:x]", ("[::1]", ":x]")),
+            // A ']' char that is not followed by the port or the end does not end the host.
             ("[host:port", ("[host", ":port")),
             ("[host:port]80", ("[host", ":port]80")),
+            ("[::1]]", ("[:", ":1]]")),
         ];
         for (authority, expected) in test_cases {
             let result: (&str, &str) = split_authority(authority);
@@ -74,20 +99,27 @@ mod tests {
             ("!", Err(InvalidHost)),
             ("127.0.0.1", Ok(Some(IPv4Address::LOCALHOST.to_ip()))),
             ("localhost", Ok(None)),
-            // The final label of a domain name cannot be all-numeric, which requires `address` >=
-            // 0.21.
+            // An IPv4 address has four decimal parts without leading zeros.
+            // Browsers read the octal & short forms as other hosts, so they are rejected.
+            ("010.0.0.1", Err(InvalidHost)),
+            ("127.0.0.01", Err(InvalidHost)),
+            ("0177.0.0.1", Err(InvalidHost)),
+            ("127.1", Err(InvalidHost)),
+            // An IPv6 zone & an IPvFuture literal are not supported.
+            ("[fe80::1%25eth0]", Err(InvalidHost)),
+            ("[v1.x]", Err(InvalidHost)),
+            // The final label of a domain name cannot be all-numeric.
             ("256.0.0.1", Err(InvalidHost)),
             ("999.1.1.1", Err(InvalidHost)),
             ("9999.com", Ok(None)),
             ("LocalHost", Ok(None)),
             ("Local!Host", Err(InvalidHost)),
-            // The `xn--` ACE prefix has consecutive hyphens, which requires `address` >= 0.19.
+            // The `xn--` ACE prefix has consecutive hyphens, which are valid in a domain name.
             ("xn--bcher-kva.example", Ok(None)),
-            // Underscores are valid in a domain name, which requires `address` >= 0.25.
+            // Underscores are valid in a domain name.
             ("my_service", Ok(None)),
             ("_sip._tcp.example.com", Ok(None)),
-            // The final label of a domain name cannot be a hex number, which requires `address` >=
-            // 0.25.
+            // The final label of a domain name cannot be a hex number.
             ("0x7f000001", Err(InvalidHost)),
             ("127.0.0.0x1", Err(InvalidHost)),
             ("example.0X7F", Err(InvalidHost)),

@@ -4,10 +4,13 @@ use crate::ParseError::InvalidPort;
 /// Parses the optional port from the `port` string, which is empty or starts with the ':'.
 ///
 /// # RFC 3986
-/// The port is `*DIGIT` so it may be empty. An empty port means the default port for the scheme so
-/// it is parsed as if there were no port at all.
+/// - The port is `*DIGIT` so it may be empty.
+/// - An empty port means the default port of the scheme, so it is parsed as if there were no port.
+///
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.2.3>
 pub(crate) fn parse_port(port: &str) -> Result<Option<u16>, ParseError> {
+    debug_assert!(port.is_empty() || port.starts_with(':'));
+
     let Some(digits) = port.strip_prefix(':') else {
         return Ok(None);
     };

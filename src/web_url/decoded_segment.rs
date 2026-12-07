@@ -27,12 +27,15 @@ impl WebUrl {
 
         let needs_slash: bool = !self.path().as_str().ends_with('/');
         let added: usize = percent_encoded_len(segment).saturating_add(needs_slash as usize);
-        self.append_to(Part::Path, added, |url| {
-            if needs_slash {
-                url.push('/');
-            }
-            push_percent_encoded(url, segment);
-        });
+        // The encoded segment is `added` bytes & is not a dot-segment, so the path stays canonical.
+        unsafe {
+            self.append_to_unchecked(Part::Path, added, |url| {
+                if needs_slash {
+                    url.push('/');
+                }
+                push_percent_encoded(url, segment);
+            })
+        };
 
         debug_assert!(self.is_consistent());
         Ok(())
@@ -42,6 +45,8 @@ impl WebUrl {
     ///
     /// # Errors
     /// - [ParseError::InvalidPathSegment] if the `segment` is `.` or `..`.
+    ///
+    /// The URL is dropped on an error, since it was taken by value.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`.
