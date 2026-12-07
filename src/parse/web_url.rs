@@ -1,6 +1,8 @@
-use crate::parse::{Parts, finalize_web_url, parse_parts, write_normalized};
-use crate::{InvalidUrlError, ParseError, WebUrl};
+use crate::ParseError::InvalidScheme;
+use crate::parse::{Parts, finalize_web_url, parse_parts, user_info_range, write_normalized};
+use crate::{InvalidUrlError, ParseError, UserInfo, WebUrl};
 use alloc::string::String;
+use alloc::vec::Vec;
 use core::str::FromStr;
 
 impl WebUrl {
@@ -22,6 +24,29 @@ impl WebUrl {
             // Each invalid UTF-8 sequence is replaced by U+FFFD, which is not ASCII either.
             Self::from_str(&String::from_utf8_lossy(text))
         }
+    }
+
+    /// Parses a [WebUrl] from the `text`, which may have user info that is split off.
+    ///
+    /// - The user info is returned on its own, since a [WebUrl] never holds it.
+    /// - The user info runs to the last '@' char of the authority.
+    ///
+    /// # Errors
+    /// - [ParseError::InvalidUserInfo] if the user info is not valid.
+    /// - The [ParseError] of the first other invalid part, the same as `parse` gives for the URL.
+    pub fn parse_with_user_info(text: &[u8]) -> Result<(Self, Option<UserInfo<'_>>), ParseError> {
+        let Some(range) = user_info_range(text) else {
+            return Self::parse(text).map(|url| (url, None));
+        };
+
+        let url: Vec<u8> = [&text[..range.start], &text[range.end + 1..]].concat();
+        let url: Result<Self, ParseError> = Self::parse(&url);
+        // The scheme is the only part before the user info, so only its error comes first.
+        if matches!(url, Err(InvalidScheme)) {
+            return Err(InvalidScheme);
+        }
+        let user_info: UserInfo = UserInfo::parse(&text[range])?;
+        Ok((url?, Some(user_info)))
     }
 }
 
@@ -81,9 +106,9 @@ impl TryFrom<String> for WebUrl {
 mod tests {
     use crate::ParseError::{
         InvalidFragment, InvalidHost, InvalidPath, InvalidPort, InvalidQuery, InvalidScheme,
-        UserInfoNotSupported,
+        InvalidUserInfo, UserInfoNotSupported,
     };
-    use crate::{InvalidUrlError, ParseError, WebUrl};
+    use crate::{InvalidUrlError, ParseError, UserInfo, WebUrl};
     use std::str::FromStr;
 
     type TestCase<'a> = (&'a str, Result<&'a str, ParseError>);
@@ -223,6 +248,73 @@ mod tests {
         for (input, expected) in test_cases {
             let result: Result<WebUrl, ParseError> = WebUrl::parse(input);
             assert_eq!(result, Err(*expected), "input={}", input.escape_ascii());
+        }
+    }
+
+    #[test]
+    fn parse_with_user_info() {
+        type Expected<'a> = Result<(&'a str, Option<(&'a str, Option<&'a str>)>), ParseError>;
+        let test_cases: &[(&[u8], Expected)] = &[
+            // A URL without user info is parsed like `parse` does.
+            (b"http://host/", Ok(("http://host/", None))),
+            (b"HTTP://HOST", Ok(("http://host/", None))),
+            (
+                b"http://host/@x?a@b#c@d",
+                Ok(("http://host/@x?a@b#c@d", None)),
+            ),
+            // The user info is split off & the rest is normalized as usual.
+            (
+                b"http://user@host/",
+                Ok(("http://host/", Some(("user", None)))),
+            ),
+            (
+                b"http://user:pass@host/",
+                Ok(("http://host/", Some(("user", Some("pass"))))),
+            ),
+            (
+                b"HTTP://User:Pass@HOST:0080",
+                Ok(("http://host:80/", Some(("User", Some("Pass"))))),
+            ),
+            (
+                b"http://user:pa:ss@[::1]/p?q#f",
+                Ok(("http://[::1]/p?q#f", Some(("user", Some("pa:ss"))))),
+            ),
+            (
+                b"http://user:@host/",
+                Ok(("http://host/", Some(("user", Some(""))))),
+            ),
+            (
+                b"http://:pass@host/",
+                Ok(("http://host/", Some(("", Some("pass"))))),
+            ),
+            (b"http://@host/", Ok(("http://host/", Some(("", None))))),
+            (
+                b"http://u%40x:p%3Ass@host/",
+                Ok(("http://host/", Some(("u%40x", Some("p%3Ass"))))),
+            ),
+            // The user info runs to the last '@' char, so an earlier one makes it invalid.
+            (b"http://a@b@host/", Err(InvalidUserInfo)),
+            (b"http://us er@host/", Err(InvalidUserInfo)),
+            (b"http://user%zz@host/", Err(InvalidUserInfo)),
+            (b"http://us\xffer@host/", Err(InvalidUserInfo)),
+            // The parts are blamed in URL order: the scheme, the user info, & then the rest.
+            (b"ht tp://us er@host/", Err(InvalidScheme)),
+            (b"http://us er@ho st/", Err(InvalidUserInfo)),
+            (b"http://user@ho st/", Err(InvalidHost)),
+            (b"http://user@", Err(InvalidHost)),
+            (b"http://user@host:x/", Err(InvalidPort)),
+            (b"http://user@host/p q", Err(InvalidPath)),
+            (b"http://user@host/\xff", Err(InvalidPath)),
+        ];
+        for (input, expected) in test_cases {
+            let result: Result<(WebUrl, Option<UserInfo>), ParseError> =
+                WebUrl::parse_with_user_info(input);
+            let result: Expected = result.as_ref().map_err(|error| *error).map(|(url, info)| {
+                let info: Option<(&str, Option<&str>)> =
+                    info.map(|info| (info.username(), info.password()));
+                (url.as_str(), info)
+            });
+            assert_eq!(result, *expected, "input={}", input.escape_ascii());
         }
     }
 

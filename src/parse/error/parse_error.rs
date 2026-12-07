@@ -10,6 +10,9 @@ pub enum ParseError {
     /// The URL has user info, which is not supported.
     UserInfoNotSupported,
 
+    /// The user info is invalid.
+    InvalidUserInfo,
+
     /// The host is invalid.
     InvalidHost,
 
@@ -43,6 +46,7 @@ impl Display for ParseError {
         let s: &str = match self {
             Self::InvalidScheme => "invalid scheme",
             Self::UserInfoNotSupported => "user info is not supported",
+            Self::InvalidUserInfo => "invalid user info",
             Self::InvalidHost => "invalid host",
             Self::InvalidPort => "invalid port",
             Self::InvalidPath => "invalid path",

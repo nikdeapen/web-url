@@ -5,15 +5,18 @@ use std::borrow::Cow;
 use std::str::FromStr;
 use web_url::ParseError::{
     InvalidFragment, InvalidHost, InvalidPath, InvalidPort, InvalidQuery, InvalidScheme,
-    UserInfoNotSupported,
+    InvalidUserInfo, UserInfoNotSupported,
 };
 use web_url::address::{Domain, HostRef, IPAddress, IPv4Address, IPv6Address};
-use web_url::{InvalidUrlError, ParseError, WebUrl};
+use web_url::{InvalidUrlError, ParseError, UserInfo, WebUrl};
 
 /// The parts of a normalized URL, in URL order.
 ///
 /// The scheme has the `://` that follows it & each other part has the char that starts it.
 type Parts = [String; 6];
+
+/// The username & the optional password of the user info.
+type UserInfoParts = (String, Option<String>);
 
 fuzz_target!(|data: &[u8]| {
     // A byte that is not ASCII is invalid in every part, so the U+FFFD of an invalid UTF-8 sequence
@@ -25,6 +28,7 @@ fuzz_target!(|data: &[u8]| {
     assert_eq!(WebUrl::from_str(&text), url);
     assert_eq!(WebUrl::try_from(text.as_ref()), url);
     check_string(&text, &url);
+    check_user_info(data, &text);
 
     if let Ok(url) = url {
         check_url(&url);
@@ -55,6 +59,32 @@ fn normalize(url: &str) -> Result<Parts, ParseError> {
         normalize_prefixed(query).ok_or(InvalidQuery)?,
         normalize_prefixed(fragment).ok_or(InvalidFragment)?,
     ])
+}
+
+/// Normalizes the `url` with its user info split off by the documented rules.
+///
+/// - The user info runs to the last '@' char of the authority, so an '@' char in it is invalid.
+/// - The user info is checked after the scheme & before the other parts.
+/// - The username ends at the first ':' char of the user info.
+fn normalize_with_user_info(url: &str) -> Result<(Parts, Option<UserInfoParts>), ParseError> {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return normalize(url).map(|parts| (parts, None));
+    };
+    let (authority, after) = split_before(rest, "/?#");
+    let Some((user_info, host)) = authority.rsplit_once('@') else {
+        return normalize(url).map(|parts| (parts, None));
+    };
+
+    normalize_scheme(scheme)?;
+    if user_info.contains('@') || normalize_octets(user_info, false).is_none() {
+        return Err(InvalidUserInfo);
+    }
+    let parts: Parts = normalize(&format!("{}://{}{}", scheme, host, after))?;
+    let (username, password) = match user_info.split_once(':') {
+        Some((username, password)) => (username, Some(String::from(password))),
+        None => (user_info, None),
+    };
+    Ok((parts, Some((String::from(username), password))))
 }
 
 /// Normalizes the `scheme`, which is a letter & then letters, digits, & `+-.` chars.
@@ -242,6 +272,44 @@ fn check_string(text: &str, url: &Result<WebUrl, ParseError>) {
     let expected: Result<WebUrl, (ParseError, String)> =
         url.clone().map_err(|error| (error, String::from(text)));
     assert_eq!(result, expected);
+}
+
+/// Checks that the user info of the `data` is split off by the documented rules.
+///
+/// - The URL that is left is parsed like `parse`, so it never holds user info.
+/// - The user info is written back into the URL & read back the same.
+/// - The debug output of the user info never shows its password.
+fn check_user_info(data: &[u8], text: &str) {
+    let result: Result<(WebUrl, Option<UserInfo>), ParseError> = WebUrl::parse_with_user_info(data);
+    let parts: Result<(Parts, Option<UserInfoParts>), ParseError> =
+        result.as_ref().map_err(|error| *error).map(|(url, info)| {
+            let info: Option<UserInfoParts> = info.map(|info| {
+                let password: Option<String> = info.password().map(String::from);
+                (String::from(info.username()), password)
+            });
+            (parts_of(url), info)
+        });
+    assert_eq!(parts, normalize_with_user_info(text));
+
+    if let Ok((url, Some(info))) = result {
+        let text: String = info.to_url_string(&url);
+        assert_eq!(WebUrl::from_str(&text), Err(UserInfoNotSupported));
+        let result: Result<(WebUrl, Option<UserInfo>), ParseError> =
+            WebUrl::parse_with_user_info(text.as_bytes());
+        assert_eq!(result, Ok((url, Some(info))));
+
+        let password: &str = if info.password().is_some() {
+            "Some(<redacted>)"
+        } else {
+            "None"
+        };
+        let expected: String = format!(
+            "UserInfo {{ username: {:?}, password: {} }}",
+            info.username(),
+            password
+        );
+        assert_eq!(format!("{:?}", info), expected);
+    }
 }
 
 /// Checks the properties of the `url`, which was parsed & so is normalized.

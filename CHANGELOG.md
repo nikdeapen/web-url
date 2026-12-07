@@ -8,6 +8,9 @@
 
 ### Added
 
+- Added `WebUrl::parse_with_user_info` to split the user info off a URL as a `UserInfo`, with its
+  username & password. The `WebUrl` still never holds it. Invalid user info is the new
+  `ParseError::InvalidUserInfo` error.
 - Added `WebUrl::parse` to parse a URL from bytes. A URL is ASCII, so the bytes are never checked as
   UTF-8.
 - Added the `serde` feature, which adds the `Serialize` & `Deserialize` impls of `WebUrl`. A URL is

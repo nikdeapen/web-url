@@ -6,6 +6,7 @@ pub use query::*;
 pub use query_param::*;
 pub use query_params::*;
 pub use scheme::*;
+pub use user_info::*;
 
 mod decoded_path_segments;
 mod fragment;
@@ -15,6 +16,7 @@ mod query;
 mod query_param;
 mod query_params;
 mod scheme;
+mod user_info;
 
 pub(crate) use decode::*;
 pub(crate) use encode::*;

@@ -86,6 +86,23 @@ A URL never holds user info, like the `user:pass@` of `https://user:pass@example
 
 This is a guarantee of the `WebUrl` type & parsing will keep rejecting user info.
 
+Code that needs the user info, like a database or proxy client, can split it off with
+`WebUrl::parse_with_user_info`. The user info is returned as a `UserInfo` beside the URL:
+
+```rust
+use web_url::WebUrl;
+
+let (url, user_info) = WebUrl::parse_with_user_info(b"https://user:p%40ss@example.com/").unwrap();
+let user_info = user_info.unwrap();
+assert_eq!(url.as_str(), "https://example.com/");
+assert_eq!(user_info.username(), "user");
+assert_eq!(user_info.decoded_password().unwrap().as_deref(), Some("p@ss"));
+assert_eq!(user_info.to_url_string(&url), "https://user:p%40ss@example.com/");
+```
+
+- The user info follows RFC 3986, so an '@' or ':' char in a password is written as `%40` or `%3A`.
+- The `Debug` output of a `UserInfo` never shows its password & it has no `Display` output.
+
 ## Normalization
 
 Parsed URLs are always normalized: the scheme & host are lowercased, an IP address host is rewritten
