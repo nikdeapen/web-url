@@ -1,5 +1,5 @@
-use crate::ParseError;
-use crate::ParseError::InvalidUtf8;
+use crate::Error;
+use crate::Error::InvalidUtf8;
 use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -11,8 +11,8 @@ use enc::percent::PercentDecoder;
 /// The `text` is borrowed when it has no percent-encoded octet.
 ///
 /// # Errors
-/// - [ParseError::InvalidUtf8] if the decoded text is not valid UTF-8.
-pub(crate) fn percent_decode(text: &str) -> Result<Cow<'_, str>, ParseError> {
+/// - [Error::InvalidUtf8] if the decoded text is not valid UTF-8.
+pub(crate) fn percent_decode(text: &str) -> Result<Cow<'_, str>, Error> {
     if !text.contains('%') {
         return Ok(Cow::Borrowed(text));
     }
@@ -28,11 +28,11 @@ pub(crate) fn percent_decode(text: &str) -> Result<Cow<'_, str>, ParseError> {
 /// - Invalid UTF-8 is an error, rather than replaced with U+FFFD as the WHATWG decoder does.
 ///
 /// # Errors
-/// - [ParseError::InvalidUtf8] if the decoded text is not valid UTF-8.
+/// - [Error::InvalidUtf8] if the decoded text is not valid UTF-8.
 ///
 /// # WHATWG
 /// <https://url.spec.whatwg.org/#application/x-www-form-urlencoded>
-pub(crate) fn form_decode(text: &str) -> Result<Cow<'_, str>, ParseError> {
+pub(crate) fn form_decode(text: &str) -> Result<Cow<'_, str>, Error> {
     // Both chars are searched for in one pass, since most text has neither.
     if !text.bytes().any(|c| matches!(c, b'+' | b'%')) {
         return Ok(Cow::Borrowed(text));
@@ -50,7 +50,7 @@ pub(crate) fn form_decode(text: &str) -> Result<Cow<'_, str>, ParseError> {
 }
 
 /// Appends the `text` to the `decoded` bytes with its percent-encoded octets decoded.
-fn append_decoded(text: &str, decoded: &mut Vec<u8>) -> Result<(), ParseError> {
+fn append_decoded(text: &str, decoded: &mut Vec<u8>) -> Result<(), Error> {
     // The decoder only fails when a length overflows, which text in memory cannot do.
     PercentDecoder::default()
         .append_to_vec(text.as_bytes(), decoded)
@@ -59,18 +59,18 @@ fn append_decoded(text: &str, decoded: &mut Vec<u8>) -> Result<(), ParseError> {
 }
 
 /// Converts the `decoded` bytes to text.
-fn to_text(decoded: Vec<u8>) -> Result<String, ParseError> {
+fn to_text(decoded: Vec<u8>) -> Result<String, Error> {
     String::from_utf8(decoded).map_err(|_| InvalidUtf8)
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::InvalidUtf8;
+    use crate::Error;
+    use crate::Error::InvalidUtf8;
     use crate::parts::decode::{form_decode, percent_decode};
     use std::borrow::Cow;
 
-    type TestCase<'a> = (&'a str, Result<&'a str, ParseError>);
+    type TestCase<'a> = (&'a str, Result<&'a str, Error>);
 
     #[test]
     fn percent() {
@@ -97,7 +97,7 @@ mod tests {
             ("a%E9b", Err(InvalidUtf8)),
         ];
         for (text, expected) in test_cases {
-            let result: Result<Cow<str>, ParseError> = percent_decode(text);
+            let result: Result<Cow<str>, Error> = percent_decode(text);
             assert_eq!(result.as_deref(), expected.as_deref(), "text={}", text);
 
             // The text is only copied when there is something to decode.
@@ -130,7 +130,7 @@ mod tests {
             ("%FF", Err(InvalidUtf8)),
         ];
         for (text, expected) in test_cases {
-            let result: Result<Cow<str>, ParseError> = form_decode(text);
+            let result: Result<Cow<str>, Error> = form_decode(text);
             assert_eq!(result.as_deref(), expected.as_deref(), "text={}", text);
 
             // The text is only copied when there is something to decode.

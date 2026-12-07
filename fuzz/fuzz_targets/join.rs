@@ -2,7 +2,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use std::str::FromStr;
-use web_url::{ParseError, WebUrl};
+use web_url::{Error, WebUrl};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(text) = std::str::from_utf8(data) {
@@ -18,8 +18,8 @@ fuzz_target!(|data: &[u8]| {
 fn check_join(base: &WebUrl, reference: &str) {
     // The target is parsed, so the resolved URL is normalized or has the error of the target.
     let target: String = resolve(base, reference);
-    let expected: Result<WebUrl, ParseError> = WebUrl::from_str(target.as_str());
-    let result: Result<WebUrl, ParseError> = base.join(reference);
+    let expected: Result<WebUrl, Error> = WebUrl::from_str(target.as_str());
+    let result: Result<WebUrl, Error> = base.join(reference);
     assert_eq!(result, expected);
 
     if let Ok(url) = result {

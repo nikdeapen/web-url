@@ -1,5 +1,5 @@
-use crate::ParseError::InvalidQueryParam;
-use crate::{ParseError, form_decode, parse};
+use crate::Error::InvalidQueryParam;
+use crate::{Error, form_decode, parse};
 use alloc::borrow::Cow;
 use core::fmt::{Alignment, Debug, Display, Formatter, Write};
 use core::iter::once;
@@ -75,8 +75,8 @@ impl<'a> QueryParam<'a> {
     /// Creates a new query parameter.
     ///
     /// # Errors
-    /// - [ParseError::InvalidQueryParam] if the `param` is not valid.
-    pub const fn new(param: &'a str) -> Result<Self, ParseError> {
+    /// - [Error::InvalidQueryParam] if the `param` is not valid.
+    pub const fn new(param: &'a str) -> Result<Self, Error> {
         let (name, value) = Self::split(param);
         Self::from_parts(name, value)
     }
@@ -95,8 +95,8 @@ impl<'a> QueryParam<'a> {
     /// Creates a new query parameter from the `name` & optional `value`.
     ///
     /// # Errors
-    /// - [ParseError::InvalidQueryParam] if the `name` or `value` is not valid.
-    pub const fn from_parts(name: &'a str, value: Option<&'a str>) -> Result<Self, ParseError> {
+    /// - [Error::InvalidQueryParam] if the `name` or `value` is not valid.
+    pub const fn from_parts(name: &'a str, value: Option<&'a str>) -> Result<Self, Error> {
         if Self::is_valid_parts(name, value) {
             Ok(Self { name, value })
         } else {
@@ -116,7 +116,7 @@ impl<'a> QueryParam<'a> {
 }
 
 impl<'a> TryFrom<&'a str> for QueryParam<'a> {
-    type Error = ParseError;
+    type Error = Error;
 
     fn try_from(param: &'a str) -> Result<Self, Self::Error> {
         Self::new(param)
@@ -155,16 +155,16 @@ impl<'a> QueryParam<'a> {
     /// Gets the decoded name.
     ///
     /// # Errors
-    /// - [ParseError::InvalidUtf8] if the decoded name is not valid UTF-8.
-    pub fn decoded_name(self) -> Result<Cow<'a, str>, ParseError> {
+    /// - [Error::InvalidUtf8] if the decoded name is not valid UTF-8.
+    pub fn decoded_name(self) -> Result<Cow<'a, str>, Error> {
         form_decode(self.name)
     }
 
     /// Gets the optional decoded value.
     ///
     /// # Errors
-    /// - [ParseError::InvalidUtf8] if the decoded value is not valid UTF-8.
-    pub fn decoded_value(self) -> Result<Option<Cow<'a, str>>, ParseError> {
+    /// - [Error::InvalidUtf8] if the decoded value is not valid UTF-8.
+    pub fn decoded_value(self) -> Result<Option<Cow<'a, str>>, Error> {
         self.value.map(form_decode).transpose()
     }
 
@@ -244,8 +244,8 @@ impl<'a> Display for QueryParam<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError::InvalidUtf8;
-    use crate::{ParseError, QueryParam};
+    use crate::Error::InvalidUtf8;
+    use crate::{Error, QueryParam};
     use std::borrow::Cow;
     use std::fmt::Display;
 
@@ -337,10 +337,7 @@ mod tests {
 
     #[test]
     fn decoded() {
-        type Decoded<'a> = (
-            Result<&'a str, ParseError>,
-            Result<Option<&'a str>, ParseError>,
-        );
+        type Decoded<'a> = (Result<&'a str, Error>, Result<Option<&'a str>, Error>);
         let test_cases: &[(&str, Decoded)] = &[
             ("name", (Ok("name"), Ok(None))),
             ("name=", (Ok("name"), Ok(Some("")))),
@@ -358,11 +355,11 @@ mod tests {
         for (input, (name, value)) in test_cases {
             let param: QueryParam = QueryParam::new(input).unwrap();
 
-            let result: Result<Cow<str>, ParseError> = param.decoded_name();
+            let result: Result<Cow<str>, Error> = param.decoded_name();
             assert_eq!(result.as_deref(), name.as_deref(), "input={}", input);
 
-            let result: Result<Option<Cow<str>>, ParseError> = param.decoded_value();
-            let result: Result<Option<&str>, ParseError> =
+            let result: Result<Option<Cow<str>>, Error> = param.decoded_value();
+            let result: Result<Option<&str>, Error> =
                 result.as_ref().map(|v| v.as_deref()).map_err(|e| *e);
             assert_eq!(result, *value, "input={}", input);
         }

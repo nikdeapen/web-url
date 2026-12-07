@@ -1,5 +1,5 @@
-use crate::ParseError::InvalidUserInfo;
-use crate::{ParseError, WebUrl, parse, percent_decode};
+use crate::Error::InvalidUserInfo;
+use crate::{Error, WebUrl, parse, percent_decode};
 use alloc::borrow::Cow;
 use alloc::string::String;
 use core::fmt::{Debug, Formatter};
@@ -26,8 +26,8 @@ impl<'a> UserInfo<'a> {
     /// Parses the `user_info`, which is split into the username & password at its first ':' char.
     ///
     /// # Errors
-    /// - [ParseError::InvalidUserInfo] if the `user_info` is not valid.
-    pub(crate) fn parse(user_info: &'a [u8]) -> Result<Self, ParseError> {
+    /// - [Error::InvalidUserInfo] if the `user_info` is not valid.
+    pub(crate) fn parse(user_info: &'a [u8]) -> Result<Self, Error> {
         if !parse::is_valid_chars(user_info, "/?@") {
             return Err(InvalidUserInfo);
         }
@@ -67,16 +67,16 @@ impl<'a> UserInfo<'a> {
     /// Gets the decoded username.
     ///
     /// # Errors
-    /// - [ParseError::InvalidUtf8] if the decoded username is not valid UTF-8.
-    pub fn decoded_username(self) -> Result<Cow<'a, str>, ParseError> {
+    /// - [Error::InvalidUtf8] if the decoded username is not valid UTF-8.
+    pub fn decoded_username(self) -> Result<Cow<'a, str>, Error> {
         percent_decode(self.username)
     }
 
     /// Gets the optional decoded password.
     ///
     /// # Errors
-    /// - [ParseError::InvalidUtf8] if the decoded password is not valid UTF-8.
-    pub fn decoded_password(self) -> Result<Option<Cow<'a, str>>, ParseError> {
+    /// - [Error::InvalidUtf8] if the decoded password is not valid UTF-8.
+    pub fn decoded_password(self) -> Result<Option<Cow<'a, str>>, Error> {
         self.password.map(percent_decode).transpose()
     }
 }
@@ -129,13 +129,13 @@ impl Debug for Redacted {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError::{InvalidUserInfo, InvalidUtf8};
-    use crate::{ParseError, UserInfo, WebUrl};
+    use crate::Error::{InvalidUserInfo, InvalidUtf8};
+    use crate::{Error, UserInfo, WebUrl};
     use std::str::FromStr;
 
     #[test]
     fn parse() {
-        type Expected<'a> = Result<(&'a str, Option<&'a str>), ParseError>;
+        type Expected<'a> = Result<(&'a str, Option<&'a str>), Error>;
         let test_cases: &[(&[u8], Expected)] = &[
             (b"", Ok(("", None))),
             (b"user", Ok(("user", None))),

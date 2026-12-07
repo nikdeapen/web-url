@@ -1,53 +1,79 @@
-use crate::ParseError;
+use crate::Error;
 use alloc::borrow::Cow;
 use alloc::string::String;
 use core::fmt::{Debug, Display, Formatter};
 use core::ops::Range;
 
-/// A [ParseError] with the associated owned URL string.
+/// An error parsing a web-based URL that preserves the owned `value`.
 ///
-/// # Debug
-/// The debug output has the URL without its user info, which often holds credentials.
-/// The `url` & `into_url` fns still have the whole URL.
+/// - The `value` is the URL string that failed to parse, so the caller can recover it.
+/// - The debug output has the URL without its user info, which often holds credentials.
+/// - The `value` & `into_value` fns still have the whole URL.
+///
+/// # Examples
+/// ```
+/// use web_url::{Error, ValueError, WebUrl};
+///
+/// let text: String = String::from("https://example.com/a b");
+/// let error: ValueError<String> = WebUrl::try_from(text).unwrap_err();
+/// assert_eq!(error.error(), Error::InvalidPath);
+/// assert_eq!(error.into_value(), "https://example.com/a b");
+/// ```
 #[derive(Clone, Ord, PartialOrd, Eq, PartialEq, Hash)]
-pub struct InvalidUrlError {
-    error: ParseError,
-    url: String,
+pub struct ValueError<T> {
+    value: T,
+    error: Error,
 }
 
-impl InvalidUrlError {
+impl<T> ValueError<T> {
     //! Construction
 
-    /// Creates a new [InvalidUrlError].
-    pub(crate) const fn new(error: ParseError, url: String) -> Self {
-        Self { error, url }
+    /// Creates a new [ValueError].
+    pub(crate) const fn new(value: T, error: Error) -> Self {
+        Self { value, error }
     }
 }
 
-impl InvalidUrlError {
+impl<T> ValueError<T> {
     //! Properties
 
-    /// Gets the parse error.
+    /// Gets the value that failed to parse.
     #[must_use]
-    pub const fn error(&self) -> ParseError {
-        self.error
+    pub const fn value(&self) -> &T {
+        &self.value
     }
 
-    /// Gets the invalid URL string.
+    /// Gets the error.
     #[must_use]
-    pub const fn url(&self) -> &str {
-        self.url.as_str()
+    pub const fn error(&self) -> Error {
+        self.error
     }
 }
 
-impl InvalidUrlError {
+impl<T> ValueError<T> {
+    //! Deconstruction
+
+    /// Converts the error back into the value.
+    #[must_use]
+    pub fn into_value(self) -> T {
+        self.value
+    }
+}
+
+impl<T> From<ValueError<T>> for Error {
+    fn from(error: ValueError<T>) -> Self {
+        error.error
+    }
+}
+
+impl ValueError<String> {
     //! Redaction
     //!
     //! The URL is invalid, so the user info is found by its shape rather than by parsing.
 
     /// Gets the URL string without its user info.
-    fn redacted_url(&self) -> Cow<'_, str> {
-        let url: &str = self.url.as_str();
+    fn redacted_value(&self) -> Cow<'_, str> {
+        let url: &str = self.value.as_str();
         match Self::user_info(url) {
             Some(range) => Cow::Owned([&url[..range.start], &url[range.end..]].concat()),
             None => Cow::Borrowed(url),
@@ -90,47 +116,32 @@ impl InvalidUrlError {
     }
 }
 
-impl InvalidUrlError {
-    //! Deconstruction
-
-    /// Converts the error back into the invalid URL string.
-    #[must_use]
-    pub fn into_url(self) -> String {
-        self.url
-    }
-}
-
-impl From<InvalidUrlError> for ParseError {
-    fn from(error: InvalidUrlError) -> Self {
-        error.error
-    }
-}
-
-impl Debug for InvalidUrlError {
+/// The debug output of a URL string never shows its user info.
+impl Debug for ValueError<String> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("InvalidUrlError")
+        f.debug_struct("ValueError")
+            .field("value", &self.redacted_value())
             .field("error", &self.error)
-            .field("url", &self.redacted_url())
             .finish()
     }
 }
 
-impl Display for InvalidUrlError {
+impl<T> Display for ValueError<T> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Display::fmt(&self.error, f)
     }
 }
 
-impl core::error::Error for InvalidUrlError {}
+impl<T> core::error::Error for ValueError<T> where Self: Debug {}
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError::InvalidPath;
-    use crate::{InvalidUrlError, WebUrl};
+    use crate::Error::InvalidPath;
+    use crate::{Error, ValueError, WebUrl};
     use std::borrow::Cow;
 
     #[test]
-    fn redacted_url() {
+    fn redacted_value() {
         let test_cases: &[(&str, &str)] = &[
             // The user info is removed along with its '@' char.
             ("http://user:pass@host/", "http://host/"),
@@ -166,22 +177,22 @@ mod tests {
             (":", ":"),
         ];
         for (url, expected) in test_cases {
-            let error: InvalidUrlError = InvalidUrlError::new(InvalidPath, url.to_string());
-            let result: Cow<str> = error.redacted_url();
+            let error: ValueError<String> = ValueError::new(url.to_string(), InvalidPath);
+            let result: Cow<str> = error.redacted_value();
             assert_eq!(result, *expected, "url={}", url);
 
             // Only the debug output is redacted; the error still has the whole URL.
-            assert_eq!(error.url(), *url, "url={}", url);
+            assert_eq!(error.value(), *url, "url={}", url);
         }
     }
 
     #[test]
     fn debug() {
         let url: String = String::from("http://alice:hunter2@host/");
-        let error: InvalidUrlError = WebUrl::try_from(url).unwrap_err();
+        let error: ValueError<String> = WebUrl::try_from(url).unwrap_err();
         assert_eq!(
             format!("{:?}", error),
-            "InvalidUrlError { error: UserInfoNotSupported, url: \"http://host/\" }"
+            "ValueError { value: \"http://host/\", error: UserInfoNotSupported }"
         );
         assert_eq!(error.to_string(), "user info is not supported");
 
@@ -197,14 +208,32 @@ mod tests {
         }
 
         // The accessors still have the whole URL, so the caller can recover the original string.
-        assert_eq!(error.url(), "http://alice:hunter2@host/");
-        assert_eq!(error.into_url(), "http://alice:hunter2@host/");
+        assert_eq!(error.value(), "http://alice:hunter2@host/");
+        assert_eq!(error.into_value(), "http://alice:hunter2@host/");
 
         // A URL with no user info prints whole.
-        let error: InvalidUrlError = WebUrl::try_from(String::from("http://")).unwrap_err();
+        let error: ValueError<String> = WebUrl::try_from(String::from("http://")).unwrap_err();
         assert_eq!(
             format!("{:?}", error),
-            "InvalidUrlError { error: InvalidHost, url: \"http://\" }"
+            "ValueError { value: \"http://\", error: InvalidHost }"
         );
+    }
+
+    #[test]
+    fn std_error() {
+        let error: ValueError<String> = WebUrl::try_from(String::from("http://")).unwrap_err();
+        let error: Box<dyn std::error::Error> = Box::new(error);
+        assert_eq!(error.to_string(), "invalid host");
+        assert!(error.source().is_none());
+    }
+
+    #[test]
+    fn question_mark() {
+        fn parse(text: &str) -> Result<WebUrl, Error> {
+            Ok(WebUrl::try_from(String::from(text))?)
+        }
+
+        assert_eq!(parse("http://host").unwrap().as_str(), "http://host/");
+        assert_eq!(parse("http://"), Err(Error::InvalidHost));
     }
 }

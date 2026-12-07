@@ -3,9 +3,9 @@
 use libfuzzer_sys::fuzz_target;
 use std::borrow::Cow;
 use std::str::FromStr;
-use web_url::ParseError::InvalidPathSegment;
+use web_url::Error::InvalidPathSegment;
 use web_url::address::{HostRef, IPAddress};
-use web_url::{Fragment, ParseError, Path, Query, Scheme, WebUrl};
+use web_url::{Error, Fragment, Path, Query, Scheme, WebUrl};
 
 /// The parts of a normalized URL, in URL order.
 ///
@@ -48,7 +48,7 @@ fn parts_of(url: &WebUrl) -> Parts {
 fn check(url: &WebUrl, index: usize, text: &str, mutated: &WebUrl) {
     let mut parts: Parts = parts_of(url);
     parts[index] = String::from(text);
-    let expected: Result<WebUrl, ParseError> = WebUrl::from_str(parts.concat().as_str());
+    let expected: Result<WebUrl, Error> = WebUrl::from_str(parts.concat().as_str());
     assert_eq!(expected.as_ref(), Ok(mutated));
 }
 
@@ -127,7 +127,7 @@ fn encode(text: &str) -> String {
 /// - A dot-segment is an error, since its octets are still a dot-segment.
 /// - The segment replaces the empty last segment of a path that ends with a '/' char.
 fn check_segment(url: &WebUrl, text: &str) {
-    let mutated: Result<WebUrl, ParseError> = url.clone().with_decoded_segment(text);
+    let mutated: Result<WebUrl, Error> = url.clone().with_decoded_segment(text);
     if matches!(text, "." | "..") {
         assert_eq!(mutated, Err(InvalidPathSegment));
         return;
@@ -144,8 +144,7 @@ fn check_segment(url: &WebUrl, text: &str) {
     );
 
     // The added segment decodes to the text that was added.
-    let segment: Option<Result<Cow<str>, ParseError>> =
-        mutated.path().decoded_segments().next_back();
+    let segment: Option<Result<Cow<str>, Error>> = mutated.path().decoded_segments().next_back();
     assert_eq!(segment, Some(Ok(Cow::Borrowed(text))));
 }
 

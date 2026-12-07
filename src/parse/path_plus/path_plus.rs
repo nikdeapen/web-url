@@ -1,4 +1,4 @@
-use crate::ParseError;
+use crate::Error;
 use crate::parse::{
     Octets, canonical_path_len, check_fragment, has_lowercase_octet, parse_path, parse_query,
 };
@@ -30,7 +30,7 @@ impl PathPlus {
     /// Parses the `path_plus`. (the path, the optional query, & the optional fragment)
     ///
     /// The path, query, & fragment will be validated.
-    pub(crate) fn parse(path_plus: &str) -> Result<Self, ParseError> {
+    pub(crate) fn parse(path_plus: &str) -> Result<Self, Error> {
         let (path, query_plus) = parse_path(path_plus)?;
         let path: &str = path.as_str();
         let octets: Octets = Octets::of_path_plus(path_plus, path.len());
@@ -48,7 +48,7 @@ impl PathPlus {
     /// - This is used when the URL has no explicit path, so the path is implied to be a '/'.
     /// - The implied '/' is counted in the `path_len`, though the `query_plus` doesn't have it.
     /// - The query & fragment will be validated.
-    pub(crate) fn parse_query_plus(query_plus: &str) -> Result<Self, ParseError> {
+    pub(crate) fn parse_query_plus(query_plus: &str) -> Result<Self, Error> {
         let query_len: usize = parse_query_len(query_plus)?;
 
         // The implied path is a single '/' which is already canonical.
@@ -64,7 +64,7 @@ impl PathPlus {
 /// Validates the query & fragment of the `query_plus` & gets the length of the query.
 ///
 /// The length includes the '?' char & is zero when there is no query.
-fn parse_query_len(query_plus: &str) -> Result<usize, ParseError> {
+fn parse_query_len(query_plus: &str) -> Result<usize, Error> {
     let (query, after_query) = parse_query(query_plus)?;
     check_fragment(after_query)?;
 
@@ -73,8 +73,8 @@ fn parse_query_len(query_plus: &str) -> Result<usize, ParseError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::{InvalidFragment, InvalidPath, InvalidQuery};
+    use crate::Error;
+    use crate::Error::{InvalidFragment, InvalidPath, InvalidQuery};
     use crate::parse::PathPlus;
 
     /// Creates the expected path-plus. (for a canonical path & uppercase octets)
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn path_plus() {
-        let test_cases: &[(&str, Result<PathPlus, ParseError>)] = &[
+        let test_cases: &[(&str, Result<PathPlus, Error>)] = &[
             ("/", Ok(lens(1, 0))),
             ("/p", Ok(lens(2, 0))),
             ("/p?a=1", Ok(lens(2, 4))),
@@ -117,14 +117,14 @@ mod tests {
             ("/p#a b", Err(InvalidFragment)),
         ];
         for (input, expected) in test_cases {
-            let result: Result<PathPlus, ParseError> = PathPlus::parse(input);
+            let result: Result<PathPlus, Error> = PathPlus::parse(input);
             assert_eq!(result, *expected, "input={}", input);
         }
     }
 
     #[test]
     fn query_plus() {
-        let test_cases: &[(&str, Result<PathPlus, ParseError>)] = &[
+        let test_cases: &[(&str, Result<PathPlus, Error>)] = &[
             ("", Ok(lens(1, 0))),
             ("?", Ok(lens(1, 1))),
             ("?a=1", Ok(lens(1, 4))),
@@ -141,7 +141,7 @@ mod tests {
             ("not-a-query", Err(InvalidFragment)),
         ];
         for (input, expected) in test_cases {
-            let result: Result<PathPlus, ParseError> = PathPlus::parse_query_plus(input);
+            let result: Result<PathPlus, Error> = PathPlus::parse_query_plus(input);
             assert_eq!(result, *expected, "input={}", input);
         }
     }

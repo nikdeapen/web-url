@@ -1,5 +1,5 @@
-use crate::ParseError::InvalidPath;
-use crate::{ParseError, parse};
+use crate::Error::InvalidPath;
+use crate::{Error, parse};
 use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL path.
@@ -33,8 +33,8 @@ impl<'a> Path<'a> {
     /// Creates a new path.
     ///
     /// # Errors
-    /// - [ParseError::InvalidPath] if the `path` is not valid.
-    pub const fn new(path: &'a str) -> Result<Self, ParseError> {
+    /// - [Error::InvalidPath] if the `path` is not valid.
+    pub const fn new(path: &'a str) -> Result<Self, Error> {
         if Self::is_valid(path) {
             Ok(Self { path })
         } else {
@@ -60,7 +60,7 @@ impl<'a> Default for Path<'a> {
 }
 
 impl<'a> TryFrom<&'a str> for Path<'a> {
-    type Error = ParseError;
+    type Error = Error;
 
     fn try_from(path: &'a str) -> Result<Self, Self::Error> {
         Self::new(path)

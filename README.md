@@ -76,13 +76,13 @@ The accepted chars follow RFC 3986: the path accepts the `pchar` chars plus '/',
 fragment also accept '?'. A '%' char begins a percent-encoded octet & must be followed by two hex
 digits, so `%zz` is rejected.
 
-A host with a trailing dot is rejected, so `http://example.com./` is a `ParseError::InvalidHost`
+A host with a trailing dot is rejected, so `http://example.com./` is an `Error::InvalidHost`
 error. The dot is not removed, since `example.com.` & `example.com` are different origins to a
 browser.
 
 A URL never holds user info, like the `user:pass@` of `https://user:pass@example.com/`:
 
-- A URL with user info is a `ParseError::UserInfoNotSupported` error, in every form of it.
+- A URL with user info is an `Error::UserInfoNotSupported` error, in every form of it.
 - The user info is rejected rather than dropped, so credentials are never lost silently.
 - A parsed URL can be logged, compared, or used as a key without carrying a password.
 - [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.4) advises a recipient to treat
@@ -193,7 +193,7 @@ The component types hold their text as it appears in the URL, which is still per
   is a space in these, as in the `application/x-www-form-urlencoded` format.
 - `Query::decoded_param` gets the first parameter with a decoded name.
 
-Decoded text that is not valid UTF-8 is a `ParseError::InvalidUtf8` error.
+Decoded text that is not valid UTF-8 is an `Error::InvalidUtf8` error.
 
 The `decoded` mutations take plain text & percent-encode it as it is written to the URL:
 
@@ -201,7 +201,7 @@ The `decoded` mutations take plain text & percent-encode it as it is written to 
   written as `%2F`, so it stays in the segment.
     - A path that ends with a '/' has an empty last segment, which the added segment replaces
       (`/a/` + `b` -> `/a/b`).
-    - A `.` or `..` segment is a `ParseError::InvalidPathSegment` error. A dot-segment cannot be
+    - A `.` or `..` segment is an `Error::InvalidPathSegment` error. A dot-segment cannot be
       escaped, since `%2e` is equivalent to a '.' char.
 - `add_decoded_param`, `remove_decoded_params`, & `replace_decoded_params` are the query parameter
   mutations for a decoded name & value. A parameter is matched by its decoded name, so `%61=1` is

@@ -1,7 +1,7 @@
-use crate::{ParseError, Path};
+use crate::{Error, Path};
 
 /// Parses the path from the prefix of `s`.
-pub(crate) fn parse_path(s: &str) -> Result<(Path<'_>, &str), ParseError> {
+pub(crate) fn parse_path(s: &str) -> Result<(Path<'_>, &str), Error> {
     let end: usize = s
         .as_bytes()
         .iter()
@@ -13,11 +13,11 @@ pub(crate) fn parse_path(s: &str) -> Result<(Path<'_>, &str), ParseError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::InvalidPath;
+    use crate::Error;
+    use crate::Error::InvalidPath;
     use crate::parse::parse_path;
 
-    type TestCase<'a> = (&'a str, Result<(&'a str, &'a str), ParseError>);
+    type TestCase<'a> = (&'a str, Result<(&'a str, &'a str), Error>);
 
     #[test]
     fn path() {
@@ -30,7 +30,7 @@ mod tests {
             ("/the/path#fragment", Ok(("/the/path", "#fragment"))),
         ];
         for (s, expected) in test_cases {
-            let result: Result<(&str, &str), ParseError> =
+            let result: Result<(&str, &str), Error> =
                 parse_path(s).map(|(path, rest)| (path.as_str(), rest));
             assert_eq!(result, *expected, "s={}", s);
         }

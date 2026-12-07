@@ -3,12 +3,12 @@
 use libfuzzer_sys::fuzz_target;
 use std::borrow::Cow;
 use std::str::FromStr;
-use web_url::ParseError::{
+use web_url::Error::{
     InvalidFragment, InvalidHost, InvalidPath, InvalidPort, InvalidQuery, InvalidScheme,
     InvalidUserInfo, InvalidUtf8, UserInfoNotSupported,
 };
 use web_url::address::{Domain, HostRef, IPAddress, IPv4Address, IPv6Address};
-use web_url::{InvalidUrlError, ParseError, UserInfo, WebUrl};
+use web_url::{Error, UserInfo, ValueError, WebUrl};
 
 /// The parts of a normalized URL, in URL order.
 ///
@@ -22,8 +22,8 @@ fuzz_target!(|data: &[u8]| {
     // A byte that is not ASCII is invalid in every part.
     // So the U+FFFD of an invalid UTF-8 sequence gets the same error.
     let text: Cow<str> = String::from_utf8_lossy(data);
-    let expected: Result<Parts, ParseError> = normalize(&text);
-    let url: Result<WebUrl, ParseError> = WebUrl::parse(data);
+    let expected: Result<Parts, Error> = normalize(&text);
+    let url: Result<WebUrl, Error> = WebUrl::parse(data);
     assert_eq!(url.as_ref().map(parts_of).map_err(|error| *error), expected);
     assert_eq!(WebUrl::from_str(&text), url);
     assert_eq!(WebUrl::try_from(text.as_ref()), url);
@@ -43,7 +43,7 @@ fn split_before<'a>(text: &'a str, chars: &str) -> (&'a str, &'a str) {
 /// Normalizes the `url` by the documented rules, one part at a time in URL order.
 ///
 /// The error is the one of the first part that is not valid.
-fn normalize(url: &str) -> Result<Parts, ParseError> {
+fn normalize(url: &str) -> Result<Parts, Error> {
     let (scheme, rest) = url.split_once("://").ok_or(InvalidScheme)?;
     let (authority, rest) = split_before(rest, "/?#");
     let (path, rest) = split_before(rest, "?#");
@@ -66,7 +66,7 @@ fn normalize(url: &str) -> Result<Parts, ParseError> {
 /// - The user info runs to the last '@' char of the authority, so an '@' char in it is invalid.
 /// - The user info is checked after the scheme & before the other parts.
 /// - The username ends at the first ':' char of the user info.
-fn normalize_with_user_info(url: &str) -> Result<(Parts, Option<UserInfoParts>), ParseError> {
+fn normalize_with_user_info(url: &str) -> Result<(Parts, Option<UserInfoParts>), Error> {
     let Some((scheme, rest)) = url.split_once("://") else {
         return normalize(url).map(|parts| (parts, None));
     };
@@ -88,7 +88,7 @@ fn normalize_with_user_info(url: &str) -> Result<(Parts, Option<UserInfoParts>),
 }
 
 /// Normalizes the `scheme`, which is a letter & then letters, digits, & `+-.` chars.
-fn normalize_scheme(scheme: &str) -> Result<String, ParseError> {
+fn normalize_scheme(scheme: &str) -> Result<String, Error> {
     let valid: bool = scheme.starts_with(|c: char| c.is_ascii_alphabetic())
         && scheme
             .chars()
@@ -105,7 +105,7 @@ fn normalize_scheme(scheme: &str) -> Result<String, ParseError> {
 /// - An authority with an '@' char has user info, which is rejected in every form of it.
 /// - A bracketed address ends at its first ']' char, if the port or the end follows that char.
 /// - Otherwise the port follows the last ':' char.
-fn split_authority(authority: &str) -> Result<(&str, &str), ParseError> {
+fn split_authority(authority: &str) -> Result<(&str, &str), Error> {
     if authority.contains('@') {
         return Err(UserInfoNotSupported);
     }
@@ -121,7 +121,7 @@ fn split_authority(authority: &str) -> Result<(&str, &str), ParseError> {
 /// Normalizes the `host`, which is a bracketed IPv6 address, an IPv4 address, or a domain name.
 ///
 /// The `address` crate decides which hosts are valid & has the canonical form of each.
-fn normalize_host(host: &str) -> Result<String, ParseError> {
+fn normalize_host(host: &str) -> Result<String, Error> {
     let text: &[u8] = host.as_bytes();
     let host: Option<String> = if let Some(ip) = host.strip_prefix('[') {
         let ip: Option<&str> = ip.strip_suffix(']');
@@ -140,7 +140,7 @@ fn normalize_host(host: &str) -> Result<String, ParseError> {
 ///
 /// - A port with no digits is dropped along with its ':' char.
 /// - The leading zeros of a port are dropped.
-fn normalize_port(port: &str) -> Result<String, ParseError> {
+fn normalize_port(port: &str) -> Result<String, Error> {
     let digits: &str = port.strip_prefix(':').unwrap_or(port);
     if digits.is_empty() {
         return Ok(String::default());
@@ -162,7 +162,7 @@ fn normalize_port(port: &str) -> Result<String, ParseError> {
 ///
 /// - An empty path is the '/' path.
 /// - The octets of the unreserved chars are decoded & then the dot-segments are removed.
-fn normalize_path(path: &str) -> Result<String, ParseError> {
+fn normalize_path(path: &str) -> Result<String, Error> {
     if path.is_empty() {
         return Ok(String::from("/"));
     }
@@ -269,11 +269,11 @@ fn parts_of(url: &WebUrl) -> Parts {
 /// Checks that parsing the `text` as a [String] agrees with the parsed `url`.
 ///
 /// The error must return the unmodified `text`.
-fn check_string(text: &str, url: &Result<WebUrl, ParseError>) {
-    let result: Result<WebUrl, InvalidUrlError> = WebUrl::try_from(String::from(text));
-    let result: Result<WebUrl, (ParseError, String)> =
-        result.map_err(|error| (error.error(), error.into_url()));
-    let expected: Result<WebUrl, (ParseError, String)> =
+fn check_string(text: &str, url: &Result<WebUrl, Error>) {
+    let result: Result<WebUrl, ValueError<String>> = WebUrl::try_from(String::from(text));
+    let result: Result<WebUrl, (Error, String)> =
+        result.map_err(|error| (error.error(), error.into_value()));
+    let expected: Result<WebUrl, (Error, String)> =
         url.clone().map_err(|error| (error, String::from(text)));
     assert_eq!(result, expected);
 }
@@ -282,8 +282,8 @@ fn check_string(text: &str, url: &Result<WebUrl, ParseError>) {
 ///
 /// The URL that is left is parsed like `parse`, so it never holds user info.
 fn check_user_info(data: &[u8], text: &str) {
-    let result: Result<(WebUrl, Option<UserInfo>), ParseError> = WebUrl::parse_with_user_info(data);
-    let parts: Result<(Parts, Option<UserInfoParts>), ParseError> =
+    let result: Result<(WebUrl, Option<UserInfo>), Error> = WebUrl::parse_with_user_info(data);
+    let parts: Result<(Parts, Option<UserInfoParts>), Error> =
         result.as_ref().map_err(|error| *error).map(|(url, info)| {
             let info: Option<UserInfoParts> = info.map(|info| {
                 let password: Option<String> = info.password().map(String::from);
@@ -304,18 +304,18 @@ fn check_user_info(data: &[u8], text: &str) {
 fn check_user_info_round_trip(url: &WebUrl, info: UserInfo) {
     let text: String = info.to_url_string(url);
     assert_eq!(WebUrl::from_str(&text), Err(UserInfoNotSupported));
-    let result: Result<(WebUrl, Option<UserInfo>), ParseError> =
+    let result: Result<(WebUrl, Option<UserInfo>), Error> =
         WebUrl::parse_with_user_info(text.as_bytes());
     assert_eq!(result, Ok((url.clone(), Some(info))));
 }
 
 /// Checks that the username & the password of the user info decode like `decode` does.
 fn check_user_info_decoded(info: UserInfo) {
-    let expected: Result<String, ParseError> = decode(info.username());
+    let expected: Result<String, Error> = decode(info.username());
     assert_eq!(info.decoded_username().map(Cow::into_owned), expected);
 
-    let expected: Result<Option<String>, ParseError> = info.password().map(decode).transpose();
-    let result: Result<Option<String>, ParseError> = info
+    let expected: Result<Option<String>, Error> = info.password().map(decode).transpose();
+    let result: Result<Option<String>, Error> = info
         .decoded_password()
         .map(|password| password.map(Cow::into_owned));
     assert_eq!(result, expected);
@@ -325,7 +325,7 @@ fn check_user_info_decoded(info: UserInfo) {
 ///
 /// - A '+' char is not a space, since the user info is not form-encoded.
 /// - The decoded bytes must be valid UTF-8.
-fn decode(text: &str) -> Result<String, ParseError> {
+fn decode(text: &str) -> Result<String, Error> {
     let mut bytes: Vec<u8> = Vec::default();
     let mut rest: &str = text;
     while let Some((before, after)) = rest.split_once('%') {
@@ -356,9 +356,9 @@ fn check_user_info_debug(text: &str, info: UserInfo) {
     let (before, after) = text.split_once('@').unwrap();
     let start: usize = before.find("://").unwrap() + "://".len();
     let redacted: String = format!("{}{}", &before[..start], after);
-    let error: InvalidUrlError = WebUrl::try_from(String::from(text)).unwrap_err();
+    let error: ValueError<String> = WebUrl::try_from(String::from(text)).unwrap_err();
     let expected: String = format!(
-        "InvalidUrlError {{ error: UserInfoNotSupported, url: {:?} }}",
+        "ValueError {{ value: {:?}, error: UserInfoNotSupported }}",
         redacted
     );
     assert_eq!(format!("{:?}", error), expected);

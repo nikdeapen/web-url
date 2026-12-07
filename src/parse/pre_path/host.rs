@@ -1,5 +1,5 @@
-use crate::ParseError;
-use crate::ParseError::InvalidHost;
+use crate::Error;
+use crate::Error::InvalidHost;
 use address::{DomainRef, IPAddress, IPv4Address, IPv6Address};
 use core::str::FromStr;
 
@@ -39,7 +39,7 @@ fn bracketed_host_len(authority: &[u8]) -> Option<usize> {
 /// Parses the optional IP address from the `host` string.
 ///
 /// A host that is not an IP address is validated as a domain, ignoring the letter case.
-pub(crate) fn parse_host(host: &str) -> Result<Option<IPAddress>, ParseError> {
+pub(crate) fn parse_host(host: &str) -> Result<Option<IPAddress>, Error> {
     if let Some(ip) = host.strip_prefix('[') {
         let ip: &str = ip.strip_suffix(']').ok_or(InvalidHost)?;
         let ip: IPv6Address = IPv6Address::from_str(ip).map_err(|_| InvalidHost)?;
@@ -55,8 +55,8 @@ pub(crate) fn parse_host(host: &str) -> Result<Option<IPAddress>, ParseError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::InvalidHost;
+    use crate::Error;
+    use crate::Error::InvalidHost;
     use crate::parse::{parse_host, split_authority};
     use address::{IPAddress, IPv4Address, IPv6Address};
 
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn host() {
-        let test_cases: &[(&str, Result<Option<IPAddress>, ParseError>)] = &[
+        let test_cases: &[(&str, Result<Option<IPAddress>, Error>)] = &[
             ("", Err(InvalidHost)),
             ("[::1", Err(InvalidHost)),
             ("[127.0.0.1]", Err(InvalidHost)),
@@ -132,7 +132,7 @@ mod tests {
             (".", Err(InvalidHost)),
         ];
         for (host, expected) in test_cases {
-            let result: Result<Option<IPAddress>, ParseError> = parse_host(host);
+            let result: Result<Option<IPAddress>, Error> = parse_host(host);
             assert_eq!(result, *expected, "host={}", host);
         }
     }

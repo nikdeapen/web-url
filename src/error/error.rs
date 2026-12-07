@@ -1,9 +1,18 @@
 use core::fmt::{Display, Formatter};
 
 /// An error parsing or decoding a web-based URL or one of its parts.
+///
+/// # Examples
+/// ```
+/// use web_url::{Error, WebUrl};
+///
+/// let error: Error = WebUrl::parse(b"https://example.com/a b").unwrap_err();
+/// assert_eq!(error, Error::InvalidPath);
+/// assert_eq!(error.to_string(), "invalid path");
+/// ```
 #[non_exhaustive]
 #[derive(Copy, Clone, Ord, PartialOrd, Eq, PartialEq, Hash, Debug)]
-pub enum ParseError {
+pub enum Error {
     /// The scheme is invalid.
     InvalidScheme,
 
@@ -43,7 +52,7 @@ pub enum ParseError {
     InvalidUtf8,
 }
 
-impl Display for ParseError {
+impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         let s: &str = match self {
             Self::InvalidScheme => "invalid scheme",
@@ -63,30 +72,27 @@ impl Display for ParseError {
     }
 }
 
-impl core::error::Error for ParseError {}
+impl core::error::Error for Error {}
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
+    use crate::Error;
 
     #[test]
     fn display() {
-        let test_cases: &[(ParseError, &str)] = &[
-            (ParseError::InvalidScheme, "invalid scheme"),
-            (
-                ParseError::UserInfoNotSupported,
-                "user info is not supported",
-            ),
-            (ParseError::InvalidUserInfo, "invalid user info"),
-            (ParseError::InvalidHost, "invalid host"),
-            (ParseError::InvalidPort, "invalid port"),
-            (ParseError::InvalidPath, "invalid path"),
-            (ParseError::InvalidPathSegment, "invalid path segment"),
-            (ParseError::InvalidQuery, "invalid query"),
-            (ParseError::InvalidQueryParam, "invalid query parameter"),
-            (ParseError::InvalidFragment, "invalid fragment"),
-            (ParseError::UrlTooLong, "URL too long (>= 4 GiB)"),
-            (ParseError::InvalidUtf8, "invalid UTF-8"),
+        let test_cases: &[(Error, &str)] = &[
+            (Error::InvalidScheme, "invalid scheme"),
+            (Error::UserInfoNotSupported, "user info is not supported"),
+            (Error::InvalidUserInfo, "invalid user info"),
+            (Error::InvalidHost, "invalid host"),
+            (Error::InvalidPort, "invalid port"),
+            (Error::InvalidPath, "invalid path"),
+            (Error::InvalidPathSegment, "invalid path segment"),
+            (Error::InvalidQuery, "invalid query"),
+            (Error::InvalidQueryParam, "invalid query parameter"),
+            (Error::InvalidFragment, "invalid fragment"),
+            (Error::UrlTooLong, "URL too long (>= 4 GiB)"),
+            (Error::InvalidUtf8, "invalid UTF-8"),
         ];
         for (error, expected) in test_cases {
             assert_eq!(error.to_string(), *expected, "error={:?}", error);
@@ -96,9 +102,16 @@ mod tests {
     #[test]
     fn display_padding() {
         // The message is padded like a string.
-        let error: ParseError = ParseError::InvalidHost;
+        let error: Error = Error::InvalidHost;
         assert_eq!(format!("{:>14}|", error), "  invalid host|");
         assert_eq!(format!("{:<14}|", error), "invalid host  |");
         assert_eq!(format!("{:.7}|", error), "invalid|");
+    }
+
+    #[test]
+    fn std_error() {
+        let error: Box<dyn std::error::Error> = Box::new(Error::InvalidHost);
+        assert_eq!(error.to_string(), "invalid host");
+        assert!(error.source().is_none());
     }
 }

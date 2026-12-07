@@ -1,5 +1,5 @@
-use crate::ParseError::InvalidQuery;
-use crate::{ParseError, parse};
+use crate::Error::InvalidQuery;
+use crate::{Error, parse};
 use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL query.
@@ -31,8 +31,8 @@ impl<'a> Query<'a> {
     /// Creates a new query.
     ///
     /// # Errors
-    /// - [ParseError::InvalidQuery] if the `query` is not valid.
-    pub const fn new(query: &'a str) -> Result<Self, ParseError> {
+    /// - [Error::InvalidQuery] if the `query` is not valid.
+    pub const fn new(query: &'a str) -> Result<Self, Error> {
         if Self::is_valid(query) {
             Ok(Self { query })
         } else {
@@ -52,7 +52,7 @@ impl<'a> Query<'a> {
 }
 
 impl<'a> TryFrom<&'a str> for Query<'a> {
-    type Error = ParseError;
+    type Error = Error;
 
     fn try_from(query: &'a str) -> Result<Self, Self::Error> {
         Self::new(query)

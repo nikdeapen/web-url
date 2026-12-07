@@ -1,6 +1,6 @@
-use crate::ParseError::InvalidPathSegment;
+use crate::Error::InvalidPathSegment;
 use crate::web_url::Part;
-use crate::{ParseError, WebUrl, percent_encoded_len, push_percent_encoded};
+use crate::{Error, WebUrl, percent_encoded_len, push_percent_encoded};
 
 impl WebUrl {
     //! Decoded Path Segment Mutation
@@ -14,13 +14,13 @@ impl WebUrl {
     /// - Any other path gets a '/' before the `segment`, so an empty `segment` adds a trailing '/'.
     ///
     /// # Errors
-    /// - [ParseError::InvalidPathSegment] if the `segment` is `.` or `..`.
+    /// - [Error::InvalidPathSegment] if the `segment` is `.` or `..`.
     ///
     /// A dot-segment cannot be escaped, since its `%2e` spelling is still a dot-segment.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
-    pub fn add_decoded_segment(&mut self, segment: &str) -> Result<(), ParseError> {
+    pub fn add_decoded_segment(&mut self, segment: &str) -> Result<(), Error> {
         if matches!(segment, "." | "..") {
             return Err(InvalidPathSegment);
         }
@@ -44,13 +44,13 @@ impl WebUrl {
     /// Adds the decoded `segment` to the end of the path.
     ///
     /// # Errors
-    /// - [ParseError::InvalidPathSegment] if the `segment` is `.` or `..`.
+    /// - [Error::InvalidPathSegment] if the `segment` is `.` or `..`.
     ///
     /// The URL is dropped on an error, since it was taken by value.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`.
-    pub fn with_decoded_segment(mut self, segment: &str) -> Result<Self, ParseError> {
+    pub fn with_decoded_segment(mut self, segment: &str) -> Result<Self, Error> {
         self.add_decoded_segment(segment)?;
         Ok(self)
     }
@@ -58,8 +58,8 @@ impl WebUrl {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError::InvalidPathSegment;
-    use crate::{ParseError, WebUrl};
+    use crate::Error::InvalidPathSegment;
+    use crate::{Error, WebUrl};
     use std::borrow::Cow;
     use std::str::FromStr;
 
@@ -102,7 +102,7 @@ mod tests {
         ];
         for (input, segment, expected) in test_cases {
             let mut url: WebUrl = WebUrl::from_str(input).unwrap();
-            let result: Result<(), ParseError> = url.add_decoded_segment(segment);
+            let result: Result<(), Error> = url.add_decoded_segment(segment);
             assert_eq!(result, Ok(()), "input={} segment={}", input, segment);
             assert_eq!(
                 url.as_str(),
@@ -130,7 +130,7 @@ mod tests {
         ];
         for (input, segment) in test_cases {
             let mut url: WebUrl = WebUrl::from_str(input).unwrap();
-            let result: Result<(), ParseError> = url.add_decoded_segment(segment);
+            let result: Result<(), Error> = url.add_decoded_segment(segment);
             assert_eq!(result, Err(InvalidPathSegment), "input={}", input);
             assert_eq!(url.as_str(), *input, "input={} segment={}", input, segment);
         }
@@ -149,7 +149,7 @@ mod tests {
             "https://example.com/files/my%20docs/a%2Fb.txt?v=1"
         );
 
-        let url: Result<WebUrl, ParseError> = url.with_decoded_segment("..");
+        let url: Result<WebUrl, Error> = url.with_decoded_segment("..");
         assert_eq!(url.map(|url| url.to_string()), Err(InvalidPathSegment));
     }
 }

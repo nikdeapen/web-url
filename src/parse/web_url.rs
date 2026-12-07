@@ -1,6 +1,6 @@
-use crate::ParseError::InvalidScheme;
+use crate::Error::InvalidScheme;
 use crate::parse::{Parts, finalize_web_url_unchecked, user_info_range, write_normalized};
-use crate::{InvalidUrlError, ParseError, UserInfo, WebUrl};
+use crate::{Error, UserInfo, ValueError, WebUrl};
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::str::FromStr;
@@ -13,9 +13,9 @@ impl WebUrl {
     /// A web-based URL is ASCII, so the `text` is checked as ASCII rather than as UTF-8.
     ///
     /// # Errors
-    /// - The [ParseError] of the first invalid part, the same as `from_str` gives for the `text`.
+    /// - The [Error] of the first invalid part, the same as `from_str` gives for the `text`.
     /// - A byte that is not ASCII is invalid in every part, even in an invalid UTF-8 sequence.
-    pub fn parse(text: &[u8]) -> Result<Self, ParseError> {
+    pub fn parse(text: &[u8]) -> Result<Self, Error> {
         if text.is_ascii() {
             let text: &str = unsafe { core::str::from_utf8_unchecked(text) };
             Self::from_str(text)
@@ -33,16 +33,16 @@ impl WebUrl {
     ///
     /// # Errors
     /// The error of the first invalid part, in URL order:
-    /// - [ParseError::InvalidScheme] if the scheme is not valid.
-    /// - [ParseError::InvalidUserInfo] if the user info is not valid.
-    /// - The [ParseError] of any other part, the same as `parse` gives for the URL without it.
-    pub fn parse_with_user_info(text: &[u8]) -> Result<(Self, Option<UserInfo<'_>>), ParseError> {
+    /// - [Error::InvalidScheme] if the scheme is not valid.
+    /// - [Error::InvalidUserInfo] if the user info is not valid.
+    /// - The [Error] of any other part, the same as `parse` gives for the URL without it.
+    pub fn parse_with_user_info(text: &[u8]) -> Result<(Self, Option<UserInfo<'_>>), Error> {
         let Some(range) = user_info_range(text) else {
             return Self::parse(text).map(|url| (url, None));
         };
 
         let url: Vec<u8> = [&text[..range.start], &text[range.end + 1..]].concat();
-        let url: Result<Self, ParseError> = Self::parse(&url);
+        let url: Result<Self, Error> = Self::parse(&url);
         // The scheme is the only part before the user info, so only its error comes first.
         if matches!(url, Err(InvalidScheme)) {
             return Err(InvalidScheme);
@@ -89,7 +89,7 @@ impl WebUrl {
 }
 
 impl FromStr for WebUrl {
-    type Err = ParseError;
+    type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let parts: Parts = Parts::parse(s)?;
@@ -99,7 +99,7 @@ impl FromStr for WebUrl {
 }
 
 impl TryFrom<&str> for WebUrl {
-    type Error = ParseError;
+    type Error = Error;
 
     fn try_from(s: &str) -> Result<Self, Self::Error> {
         Self::from_str(s)
@@ -107,13 +107,13 @@ impl TryFrom<&str> for WebUrl {
 }
 
 impl TryFrom<String> for WebUrl {
-    type Error = InvalidUrlError;
+    type Error = ValueError<String>;
 
     fn try_from(s: String) -> Result<Self, Self::Error> {
         // The URL is validated before it is modified, so the string is returned unchanged on error.
         let parts: Parts = match Parts::parse(s.as_str()) {
             Ok(parts) => parts,
-            Err(error) => return Err(InvalidUrlError::new(error, s)),
+            Err(error) => return Err(ValueError::new(s, error)),
         };
         let url: String = Self::normalized_string(s, parts);
         Ok(unsafe { finalize_web_url_unchecked(url, parts) })
@@ -122,14 +122,14 @@ impl TryFrom<String> for WebUrl {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError::{
+    use crate::Error::{
         InvalidFragment, InvalidHost, InvalidPath, InvalidPort, InvalidQuery, InvalidScheme,
         InvalidUserInfo, UserInfoNotSupported,
     };
-    use crate::{InvalidUrlError, ParseError, UserInfo, WebUrl};
+    use crate::{Error, UserInfo, ValueError, WebUrl};
     use std::str::FromStr;
 
-    type TestCase<'a> = (&'a str, Result<&'a str, ParseError>);
+    type TestCase<'a> = (&'a str, Result<&'a str, Error>);
 
     #[test]
     fn parse() {
@@ -223,27 +223,26 @@ mod tests {
         ];
 
         for (input, expected) in test_cases {
-            let url: Result<WebUrl, ParseError> = WebUrl::from_str(input);
-            let result: Result<&str, ParseError> =
+            let url: Result<WebUrl, Error> = WebUrl::from_str(input);
+            let result: Result<&str, Error> =
                 url.as_ref().map(WebUrl::as_str).map_err(|error| *error);
             assert_eq!(result, *expected, "from_str input={}", input);
 
-            let url: Result<WebUrl, ParseError> = WebUrl::try_from(*input);
-            let result: Result<&str, ParseError> =
+            let url: Result<WebUrl, Error> = WebUrl::try_from(*input);
+            let result: Result<&str, Error> =
                 url.as_ref().map(WebUrl::as_str).map_err(|error| *error);
             assert_eq!(result, *expected, "try_from(&str) input={}", input);
 
-            let url: Result<WebUrl, ParseError> = WebUrl::parse(input.as_bytes());
-            let result: Result<&str, ParseError> =
+            let url: Result<WebUrl, Error> = WebUrl::parse(input.as_bytes());
+            let result: Result<&str, Error> =
                 url.as_ref().map(WebUrl::as_str).map_err(|error| *error);
             assert_eq!(result, *expected, "parse input={}", input);
 
-            let url: Result<WebUrl, InvalidUrlError> = WebUrl::try_from(input.to_string());
-            let result: Result<&str, ParseError> =
-                url.as_ref().map(WebUrl::as_str).map_err(|error| {
-                    assert_eq!(error.url(), *input, "recovered input={}", input);
-                    error.error()
-                });
+            let url: Result<WebUrl, ValueError<String>> = WebUrl::try_from(input.to_string());
+            let result: Result<&str, Error> = url.as_ref().map(WebUrl::as_str).map_err(|error| {
+                assert_eq!(error.value(), *input, "recovered input={}", input);
+                error.error()
+            });
             assert_eq!(result, *expected, "try_from(String) input={}", input);
         }
     }
@@ -251,7 +250,7 @@ mod tests {
     #[test]
     fn parse_not_ascii() {
         // A byte that is not ASCII is invalid in every part, so the error is the one of its part.
-        let test_cases: &[(&[u8], ParseError)] = &[
+        let test_cases: &[(&[u8], Error)] = &[
             (b"\xffhttp://host/", InvalidScheme),
             (b"http://\xff@host/", UserInfoNotSupported),
             (b"http://ho\xffst/", InvalidHost),
@@ -266,14 +265,14 @@ mod tests {
             (b"http://host:x/\xff", InvalidPort),
         ];
         for (input, expected) in test_cases {
-            let result: Result<WebUrl, ParseError> = WebUrl::parse(input);
+            let result: Result<WebUrl, Error> = WebUrl::parse(input);
             assert_eq!(result, Err(*expected), "input={}", input.escape_ascii());
         }
     }
 
     #[test]
     fn parse_with_user_info() {
-        type Expected<'a> = Result<(&'a str, Option<(&'a str, Option<&'a str>)>), ParseError>;
+        type Expected<'a> = Result<(&'a str, Option<(&'a str, Option<&'a str>)>), Error>;
         let test_cases: &[(&[u8], Expected)] = &[
             // A URL without user info is parsed like `parse` does.
             (b"http://host/", Ok(("http://host/", None))),
@@ -327,7 +326,7 @@ mod tests {
             (b"http://user@host/\xff", Err(InvalidPath)),
         ];
         for (input, expected) in test_cases {
-            let result: Result<(WebUrl, Option<UserInfo>), ParseError> =
+            let result: Result<(WebUrl, Option<UserInfo>), Error> =
                 WebUrl::parse_with_user_info(input);
             let result: Expected = result.as_ref().map_err(|error| *error).map(|(url, info)| {
                 let info: Option<(&str, Option<&str>)> =

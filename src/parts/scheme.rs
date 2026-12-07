@@ -1,5 +1,5 @@
-use crate::ParseError;
-use crate::ParseError::InvalidScheme;
+use crate::Error;
+use crate::Error::InvalidScheme;
 use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL scheme.
@@ -73,8 +73,8 @@ impl<'a> Scheme<'a> {
     /// Creates a new scheme.
     ///
     /// # Errors
-    /// - [ParseError::InvalidScheme] if the `scheme` is not valid.
-    pub const fn new(scheme: &'a str) -> Result<Self, ParseError> {
+    /// - [Error::InvalidScheme] if the `scheme` is not valid.
+    pub const fn new(scheme: &'a str) -> Result<Self, Error> {
         if Self::is_valid(scheme) {
             Ok(Self { scheme })
         } else {
@@ -94,7 +94,7 @@ impl<'a> Scheme<'a> {
 }
 
 impl<'a> TryFrom<&'a str> for Scheme<'a> {
-    type Error = ParseError;
+    type Error = Error;
 
     fn try_from(scheme: &'a str) -> Result<Self, Self::Error> {
         Self::new(scheme)

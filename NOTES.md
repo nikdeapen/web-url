@@ -37,10 +37,10 @@
 - A `WebUrl` never holds user info, so it cannot carry credentials into a log or an error message.
 - User info is rejected rather than dropped, since dropping it would hide that it is gone.
 - Parsing will keep rejecting user info, since code can rely on the rejection as a safety check.
-- `InvalidUrlError` removes the user info from the URL in its `Debug` output.
+- `ValueError<String>` removes the user info from the URL in its `Debug` output.
 - The rest of the URL is still printed, so a secret in the path or query can leak.
 - `WebUrl::parse_with_user_info` splits the user info off, so the URL that is left never holds it.
 - A `UserInfo` has no `Display` impl & its `Debug` output never shows its username or password.
 - The username is hidden too, since some services put a token there.
-- A serde error only shows the message of the `ParseError`, so it never shows the URL.
+- A serde error only shows the message of the `Error`, so it never shows the URL.
 - Decoded text can have any char, like a '/' or a NUL, so it is not safe to use as a file name.

@@ -78,7 +78,7 @@ impl Visitor<'_> for WebUrlVisitor {
 #[cfg(test)]
 mod tests {
     use crate::serde::web_url::WebUrlVisitor;
-    use crate::{ParseError, WebUrl};
+    use crate::{Error, WebUrl};
     use serde::Deserializer;
     use serde::de::Visitor;
     use serde::de::value::{BytesDeserializer, Error as DeError};
@@ -158,12 +158,12 @@ mod tests {
 
     #[test]
     fn bytes() {
-        let test_cases: &[(&[u8], Result<&str, ParseError>)] = &[
+        let test_cases: &[(&[u8], Result<&str, Error>)] = &[
             (b"http://host/p", Ok("http://host/p")),
             (b"HTTP://HOST", Ok("http://host/")),
-            (b"http://ho st/", Err(ParseError::InvalidHost)),
-            (b"http://host/caf\xc3\xa9", Err(ParseError::InvalidPath)),
-            (b"http://host/\xff", Err(ParseError::InvalidPath)),
+            (b"http://ho st/", Err(Error::InvalidHost)),
+            (b"http://host/caf\xc3\xa9", Err(Error::InvalidPath)),
+            (b"http://host/\xff", Err(Error::InvalidPath)),
         ];
         for (input, expected) in test_cases {
             let expected: Result<String, String> = expected

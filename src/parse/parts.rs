@@ -1,7 +1,7 @@
-use crate::ParseError::UrlTooLong;
+use crate::Error::UrlTooLong;
 use crate::parse::{PathPlus, PrePath, write_canonical_path};
 use crate::web_url::Offsets;
-use crate::{ParseError, WebUrl};
+use crate::{Error, WebUrl};
 use alloc::string::String;
 
 /// The validated parts of a web-based URL.
@@ -29,7 +29,7 @@ impl Parts {
     /// - The URL is **not** required to have an explicit path.
     /// - When it does not, `needs_slash` will be set on the returned parts.
     /// - The caller then inserts the '/' at `slash_index()` when it builds the normalized URL.
-    pub(crate) fn parse(s: &str) -> Result<Self, ParseError> {
+    pub(crate) fn parse(s: &str) -> Result<Self, Error> {
         let pre_path: PrePath = PrePath::parse(s)?;
 
         // The authority ends at a '/', '?', or '#' char, or at the end of the URL.
@@ -57,8 +57,8 @@ impl Parts {
     /// - It is checked before anything is built, so a URL that is too long is never modified.
     ///
     /// # Errors
-    /// - [ParseError::UrlTooLong] if the normalized URL is longer than [WebUrl::MAX_LEN].
-    const fn check_len(self, len: usize) -> Result<Self, ParseError> {
+    /// - [Error::UrlTooLong] if the normalized URL is longer than [WebUrl::MAX_LEN].
+    const fn check_len(self, len: usize) -> Result<Self, Error> {
         if self.normalized_len(len) > WebUrl::MAX_LEN {
             Err(UrlTooLong)
         } else {
@@ -160,10 +160,10 @@ pub(crate) fn write_normalized(s: &str, parts: Parts, url: &mut String) {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError::{InvalidHost, InvalidPath, InvalidQuery, InvalidScheme, UrlTooLong};
+    use crate::Error::{InvalidHost, InvalidPath, InvalidQuery, InvalidScheme, UrlTooLong};
     use crate::parse::{Parts, write_normalized};
     use crate::web_url::Offsets;
-    use crate::{ParseError, WebUrl};
+    use crate::{Error, WebUrl};
 
     /// The summary of the parsed parts. `(needs_slash, slash_index, path_len, query_len)`
     type Summary = (bool, usize, usize, usize);
@@ -171,7 +171,7 @@ mod tests {
     /// The summary of the offsets. `(scheme_len, host_end, port_end, path_end, query_end)`
     type OffsetsSummary = (u32, u32, u32, u32, u32);
 
-    fn parts_of(s: &str) -> Result<Summary, ParseError> {
+    fn parts_of(s: &str) -> Result<Summary, Error> {
         Parts::parse(s).map(|p: Parts| {
             (
                 p.needs_slash,
@@ -184,7 +184,7 @@ mod tests {
 
     #[test]
     fn parts() {
-        let test_cases: &[(&str, Result<Summary, ParseError>)] = &[
+        let test_cases: &[(&str, Result<Summary, Error>)] = &[
             ("http://host", Ok((true, 11, 1, 0))),
             ("http://host/", Ok((false, 11, 1, 0))),
             ("http://host/p", Ok((false, 11, 2, 0))),
@@ -202,7 +202,7 @@ mod tests {
             ("http://host?q q", Err(InvalidQuery)),
         ];
         for (url, expected) in test_cases {
-            let result: Result<Summary, ParseError> = parts_of(url);
+            let result: Result<Summary, Error> = parts_of(url);
             assert_eq!(result, *expected, "url={}", url);
         }
     }
@@ -283,7 +283,7 @@ mod tests {
     #[cfg(target_pointer_width = "64")]
     fn check_len() {
         // The normalized length is checked, so an implied '/' counts toward it.
-        let test_cases: &[(&str, usize, Result<(), ParseError>)] = &[
+        let test_cases: &[(&str, usize, Result<(), Error>)] = &[
             ("http://host/", WebUrl::MAX_LEN, Ok(())),
             ("http://host/", WebUrl::MAX_LEN + 1, Err(UrlTooLong)),
             ("http://host", WebUrl::MAX_LEN - 1, Ok(())),
@@ -291,7 +291,7 @@ mod tests {
         ];
         for (url, len, expected) in test_cases {
             let parts: Parts = Parts::parse(url).unwrap();
-            let result: Result<(), ParseError> = parts.check_len(*len).map(|_| ());
+            let result: Result<(), Error> = parts.check_len(*len).map(|_| ());
             assert_eq!(result, *expected, "url={} len={}", url, len);
         }
     }
