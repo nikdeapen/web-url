@@ -18,6 +18,8 @@ impl<'a> Path<'a> {
 /// - A segment is borrowed when it has no percent-encoded octet.
 /// - A segment that does not decode to valid UTF-8 is a [ParseError::InvalidUtf8] error.
 /// - An encoded '/' char stays in its segment, so a decoded segment may have a '/' char.
+/// - A '+' char is not a space, since a path is not form-encoded.
+/// - A path made with `new` may have dot-segments, so a decoded segment may be `.` or `..`.
 #[must_use]
 #[derive(Clone, Debug)]
 pub struct DecodedPathSegments<'a> {

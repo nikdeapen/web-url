@@ -5,6 +5,9 @@ impl<'a> Query<'a> {
     //! Params
 
     /// Gets the params.
+    ///
+    /// - A query that is just a '?' has one empty param.
+    /// - A query that ends with a '&' has an empty last param.
     pub const fn params(self) -> QueryParams<'a> {
         QueryParams {
             pieces: PieceIterator::new(self.value(), b'&'),
@@ -22,7 +25,9 @@ impl<'a> Query<'a> {
 
     /// Gets the first param with the decoded `name`.
     ///
-    /// A param never matches when its name does not decode to valid UTF-8.
+    /// - Each name is form-decoded before it is compared, so a '+' char is a space.
+    /// - A param never matches when its name does not decode to valid UTF-8.
+    /// - The returned param is not decoded.
     #[must_use]
     pub fn decoded_param(self, name: &str) -> Option<QueryParam<'a>> {
         self.params().find(|param| param.is_decoded_name(name))
@@ -50,6 +55,7 @@ impl<'a> Iterator for QueryParams<'a> {
 
     #[inline]
     fn next(&mut self) -> Option<Self::Item> {
+        // A valid query split at its '&' chars is valid params, since an octet never has a '&'.
         self.pieces
             .next()
             .map(|param| unsafe { QueryParam::new_unchecked(param) })
@@ -63,6 +69,7 @@ impl<'a> Iterator for QueryParams<'a> {
 impl<'a> DoubleEndedIterator for QueryParams<'a> {
     #[inline]
     fn next_back(&mut self) -> Option<Self::Item> {
+        // A valid query split at its '&' chars is valid params, since an octet never has a '&'.
         self.pieces
             .next_back()
             .map(|param| unsafe { QueryParam::new_unchecked(param) })
@@ -85,6 +92,8 @@ mod tests {
             ("?&", &[("", None), ("", None)]),
             ("?a", &[("a", None)]),
             ("?a=", &[("a", Some(""))]),
+            ("?=", &[("", Some(""))]),
+            ("?a&", &[("a", None), ("", None)]),
             (
                 "?the&query=params",
                 &[("the", None), ("query", Some("params"))],
@@ -156,6 +165,27 @@ mod tests {
             let result: Option<ParamParts> =
                 query.decoded_param(name).map(|p| (p.name(), p.value()));
             assert_eq!(result, *expected, "query={} name={}", query, name);
+        }
+    }
+
+    #[test]
+    fn rev() {
+        let test_cases: &[(&str, &[ParamParts])] = &[
+            ("?", &[("", None)]),
+            ("?a&", &[("", None), ("a", None)]),
+            (
+                "?a=1&b&c=",
+                &[("c", Some("")), ("b", None), ("a", Some("1"))],
+            ),
+        ];
+        for (query, expected) in test_cases {
+            let query: Query = Query::new(query).unwrap();
+            let result: Vec<ParamParts> = query
+                .params()
+                .rev()
+                .map(|p| (p.name(), p.value()))
+                .collect();
+            assert_eq!(result.as_slice(), *expected, "query={}", query);
         }
     }
 }

@@ -1,5 +1,5 @@
 use crate::ParseError::InvalidScheme;
-use crate::parse::{Parts, finalize_web_url, parse_parts, user_info_range, write_normalized};
+use crate::parse::{Parts, finalize_web_url_unchecked, user_info_range, write_normalized};
 use crate::{InvalidUrlError, ParseError, UserInfo, WebUrl};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -32,8 +32,10 @@ impl WebUrl {
     /// - The user info runs to the last '@' char of the authority.
     ///
     /// # Errors
+    /// The error of the first invalid part, in URL order:
+    /// - [ParseError::InvalidScheme] if the scheme is not valid.
     /// - [ParseError::InvalidUserInfo] if the user info is not valid.
-    /// - The [ParseError] of the first other invalid part, the same as `parse` gives for the URL.
+    /// - The [ParseError] of any other part, the same as `parse` gives for the URL without it.
     pub fn parse_with_user_info(text: &[u8]) -> Result<(Self, Option<UserInfo<'_>>), ParseError> {
         let Some(range) = user_info_range(text) else {
             return Self::parse(text).map(|url| (url, None));
@@ -50,24 +52,57 @@ impl WebUrl {
     }
 }
 
-impl FromStr for WebUrl {
-    type Err = ParseError;
+impl WebUrl {
+    //! Normalization
+    //!
+    //! - The URL is validated before it is built, so invalid input never allocates.
+    //! - The normalized length is known from the parts, so a new string is exactly sized.
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let parts: Parts = parse_parts(s)?;
-
-        // The URL is validated before it is allocated, so invalid input never allocates & the
-        // normalized length is known exactly.
-        let url: String = if parts.is_normalized() {
+    /// Gets the normalized string for the parsed URL `s`, apart from its letter case.
+    fn normalized_str(s: &str, parts: Parts) -> String {
+        if parts.is_normalized() {
             // The string is already normalized so it is copied whole rather than rebuilt.
             String::from(s)
         } else {
             let mut url: String = String::with_capacity(parts.normalized_len(s.len()));
             write_normalized(s, parts, &mut url);
             url
-        };
+        }
+    }
 
-        Ok(unsafe { finalize_web_url(url, parts) })
+    /// Normalizes the parsed URL `s` in place when it can, apart from its letter case.
+    fn normalized_string(s: String, parts: Parts) -> String {
+        if parts.is_normalized() {
+            // The string is already normalized so it is reused without allocating.
+            s
+        } else if !parts.needs_rewrite() {
+            // Only the '/' is missing, so the exact reservation grows the string at most once.
+            let mut url: String = s;
+            url.reserve_exact(1);
+            url.insert(parts.slash_index(), '/');
+            url
+        } else {
+            // The host, port, or path changes length, so the string is rebuilt.
+            Self::normalized_str(s.as_str(), parts)
+        }
+    }
+}
+
+impl FromStr for WebUrl {
+    type Err = ParseError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let parts: Parts = Parts::parse(s)?;
+        let url: String = Self::normalized_str(s, parts);
+        Ok(unsafe { finalize_web_url_unchecked(url, parts) })
+    }
+}
+
+impl TryFrom<&str> for WebUrl {
+    type Error = ParseError;
+
+    fn try_from(s: &str) -> Result<Self, Self::Error> {
+        Self::from_str(s)
     }
 }
 
@@ -75,30 +110,13 @@ impl TryFrom<String> for WebUrl {
     type Error = InvalidUrlError;
 
     fn try_from(s: String) -> Result<Self, Self::Error> {
-        let parts: Parts = match parse_parts(s.as_str()) {
+        // The URL is validated before it is modified, so the string is returned unchanged on error.
+        let parts: Parts = match Parts::parse(s.as_str()) {
             Ok(parts) => parts,
             Err(error) => return Err(InvalidUrlError::new(error, s)),
         };
-
-        // The URL is validated before it is modified so the string is returned unchanged on error.
-        let url: String = if parts.is_normalized() {
-            // The string is already normalized so it is reused without allocating.
-            s
-        } else if !parts.needs_rewrite() {
-            // Only the '/' is missing. The reservation is exact so the string grows at most once.
-            let mut url: String = s;
-            url.reserve_exact(1);
-            url.insert(parts.slash_index(), '/');
-            url
-        } else {
-            // The host or port changes length once normalized so the string is rebuilt with a
-            // single exactly-sized allocation.
-            let mut url: String = String::with_capacity(parts.normalized_len(s.len()));
-            write_normalized(s.as_str(), parts, &mut url);
-            url
-        };
-
-        Ok(unsafe { finalize_web_url(url, parts) })
+        let url: String = Self::normalized_string(s, parts);
+        Ok(unsafe { finalize_web_url_unchecked(url, parts) })
     }
 }
 
@@ -197,6 +215,8 @@ mod tests {
             ("http://host:x/", Err(InvalidPort)),
             ("http://host:bad", Err(InvalidPort)),
             ("http://host:65536/", Err(InvalidPort)),
+            ("http://[::1]:80]/", Err(InvalidPort)),
+            ("http://[::1]:x]/", Err(InvalidPort)),
             ("http://host/p q", Err(InvalidPath)),
             ("http://host/p?q q", Err(InvalidQuery)),
             ("http://host/p#f f", Err(InvalidFragment)),
@@ -344,9 +364,30 @@ mod tests {
             ("http://host/#F", "http://host/#f", false),
         ];
         for (a, b, expected) in test_cases {
-            let a: WebUrl = WebUrl::from_str(a).unwrap();
-            let b: WebUrl = WebUrl::from_str(b).unwrap();
-            assert_eq!(a == b, *expected, "a={} b={}", a, b);
+            let result: bool = WebUrl::from_str(a).unwrap() == WebUrl::from_str(b).unwrap();
+            assert_eq!(result, *expected, "a={} b={}", a, b);
+        }
+    }
+
+    #[test]
+    fn parse_string_in_place() {
+        // A string that only needs its letter case changed or its '/' added keeps its buffer.
+        let test_cases: &[(&str, &str)] = &[
+            ("http://host/p", "http://host/p"),
+            ("HTTP://HOST/P", "http://host/P"),
+            ("http://host/%2f?%2f#%2f", "http://host/%2F?%2F#%2F"),
+            ("HTTP://HOST", "http://host/"),
+            ("http://host?q#f", "http://host/?q#f"),
+        ];
+        for (input, expected) in test_cases {
+            // The spare byte of capacity fits the '/', so it is added without a new buffer.
+            let mut s: String = String::with_capacity(input.len() + 1);
+            s.push_str(input);
+            let buffer: *const u8 = s.as_ptr();
+
+            let url: WebUrl = WebUrl::try_from(s).unwrap();
+            assert_eq!(url.as_str(), *expected, "input={}", input);
+            assert_eq!(url.as_str().as_ptr(), buffer, "input={}", input);
         }
     }
 

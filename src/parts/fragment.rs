@@ -126,4 +126,24 @@ mod tests {
             assert_eq!(result, *expected, "fragment={}", fragment);
         }
     }
+
+    #[test]
+    fn value() {
+        let test_cases: &[(&str, &str)] = &[("#", ""), ("#f%20g", "f%20g")];
+        for (input, expected) in test_cases {
+            let value: Fragment = Fragment::new(input).unwrap();
+            assert_eq!(value.as_str(), *input, "input={}", input);
+            assert_eq!(value.value(), *expected, "input={}", input);
+        }
+    }
+
+    #[test]
+    fn fmt() {
+        // The display is padded like a string & the debug output is the quoted string.
+        let value: Fragment = Fragment::new("#f%20g").unwrap();
+        assert_eq!(format!("{}", value), "#f%20g");
+        assert_eq!(format!("{:>8}", value), "  #f%20g");
+        assert_eq!(format!("{:<8}|", value), "#f%20g  |");
+        assert_eq!(format!("{:?}", value), "\"#f%20g\"");
+    }
 }

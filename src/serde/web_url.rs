@@ -19,7 +19,8 @@ impl Serialize for WebUrl {
 /// A [WebUrl] is read from a string with the same rules as `from_str`, so it is normalized.
 ///
 /// - An owned string is parsed with `TryFrom<String>`, which reuses its buffer.
-/// - A byte string is parsed with `WebUrl::parse`, so it is never checked as UTF-8.
+/// - A byte string is checked as ASCII rather than as UTF-8, like `WebUrl::parse` does.
+/// - An owned ASCII byte string is parsed with `TryFrom<String>` too, so it reuses its buffer.
 impl<'de> Deserialize<'de> for WebUrl {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -30,6 +31,7 @@ impl<'de> Deserialize<'de> for WebUrl {
 }
 
 /// A serde visitor that parses a [WebUrl] from a string or a byte string.
+#[must_use]
 struct WebUrlVisitor;
 
 impl Visitor<'_> for WebUrlVisitor {

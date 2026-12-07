@@ -80,6 +80,11 @@ mod tests {
         url.set_fragment(None);
         assert!(url.fragment().is_none());
         assert_eq!(url.as_str(), "https://example.com/path");
+
+        // An empty fragment is still a fragment.
+        url.set_fragment(Fragment::try_from("#").unwrap());
+        assert_eq!(url.fragment().map(|fragment| fragment.as_str()), Some("#"));
+        assert_eq!(url.as_str(), "https://example.com/path#");
     }
 
     #[test]

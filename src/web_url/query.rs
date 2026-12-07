@@ -37,7 +37,10 @@ impl WebUrl {
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn set_query<'a, Q: Into<Option<Query<'a>>>>(&mut self, query: Q) {
         let query: Option<Query> = query.into();
-        self.splice(Part::Query, query.map(Query::as_str).unwrap_or(""));
+        let query: &str = query.map(Query::as_str).unwrap_or("");
+
+        // A query is valid & its hex digits are made uppercase below.
+        unsafe { self.splice_unchecked(Part::Query, query) };
         let query: Range<usize> = self.offsets.range(Part::Query);
         parse::make_octets_uppercase(&mut self.url[query]);
 
@@ -53,14 +56,16 @@ impl WebUrl {
         self
     }
 
-    /// Sets the query string, which must be a valid query or be empty.
+    /// Sets the `query` string.
     ///
-    /// The hex digits of its percent-encoded octets must already be uppercase.
+    /// # Safety
+    /// - The `query` must be a valid query or be empty.
+    /// - The hex digits of its percent-encoded octets must already be uppercase.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
-    pub(in crate::web_url) fn set_query_str(&mut self, query: &str) {
-        self.splice(Part::Query, query);
+    pub(in crate::web_url) unsafe fn set_query_str_unchecked(&mut self, query: &str) {
+        unsafe { self.splice_unchecked(Part::Query, query) };
 
         debug_assert!(self.is_consistent());
     }

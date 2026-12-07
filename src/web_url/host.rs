@@ -6,7 +6,7 @@ impl WebUrl {
     //! Host
 
     /// Gets the host reference.
-    pub fn host(&self) -> HostRef<'_> {
+    pub const fn host(&self) -> HostRef<'_> {
         if let Some(ip) = self.ip {
             HostRef::IPAddress(ip)
         } else {
@@ -42,7 +42,8 @@ impl WebUrl {
             }
         };
 
-        self.splice(Part::Host, insert);
+        // A domain is lowercase & an IP address is written in its canonical form.
+        unsafe { self.splice_unchecked(Part::Host, insert) };
         self.ip = ip;
 
         debug_assert!(self.is_consistent());
@@ -126,6 +127,11 @@ mod tests {
             url.host(),
             HostRef::IPAddress(IPv4Address::LOCALHOST.to_ip())
         );
+
+        // A domain host clears the IP address.
+        url.set_host(DomainRef::EXAMPLE);
+        assert_eq!(url.as_str(), "http://example.com:8080/p?q#f");
+        assert_eq!(url.host(), HostRef::Domain(DomainRef::EXAMPLE));
     }
 
     #[test]

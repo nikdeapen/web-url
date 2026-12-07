@@ -123,4 +123,24 @@ mod tests {
             assert_eq!(result, *expected, "query={}", query);
         }
     }
+
+    #[test]
+    fn value() {
+        let test_cases: &[(&str, &str)] = &[("?", ""), ("?a=1", "a=1")];
+        for (input, expected) in test_cases {
+            let value: Query = Query::new(input).unwrap();
+            assert_eq!(value.as_str(), *input, "input={}", input);
+            assert_eq!(value.value(), *expected, "input={}", input);
+        }
+    }
+
+    #[test]
+    fn fmt() {
+        // The display is padded like a string & the debug output is the quoted string.
+        let value: Query = Query::new("?a=1").unwrap();
+        assert_eq!(format!("{}", value), "?a=1");
+        assert_eq!(format!("{:>6}", value), "  ?a=1");
+        assert_eq!(format!("{:<6}|", value), "?a=1  |");
+        assert_eq!(format!("{:?}", value), "\"?a=1\"");
+    }
 }

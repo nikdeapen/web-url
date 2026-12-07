@@ -4,13 +4,12 @@ use crate::web_url::{Offsets, Part};
 use address::IPAddress;
 use alloc::string::String;
 
-/// Finalizes the web-based URL from the `parts`.
-///
-/// The `url` must already be normalized apart from the letter case, which is normalized here.
+/// Finalizes the web-based URL from the `parts`, making the letter case of the `url` normalized.
 ///
 /// # Safety
-/// The given URL must match the given `parts`, which must be from `parse_parts`.
-pub(crate) unsafe fn finalize_web_url(mut url: String, parts: Parts) -> WebUrl {
+/// - The `parts` must be from `Parts::parse` of the URL that the `url` was normalized from.
+/// - The `url` must be normalized apart from its letter case.
+pub(crate) unsafe fn finalize_web_url_unchecked(mut url: String, parts: Parts) -> WebUrl {
     let pre_path: PrePath = parts.pre_path;
     pre_path.make_lowercase(url.as_mut_str());
 

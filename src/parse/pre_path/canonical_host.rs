@@ -13,7 +13,7 @@ pub(crate) struct CanonicalHost {
 impl CanonicalHost {
     //! Limits
 
-    /// The maximum length of a canonical host string.
+    /// The capacity of the buffer, which fits the longest text form of any IP address.
     const MAX_LEN: usize = "[ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255]".len();
 }
 
@@ -22,8 +22,11 @@ impl CanonicalHost {
 
     /// Creates the canonical host string for the `ip`.
     ///
-    /// An IPv6 address is bracketed, as it appears in a URL. The canonical form is the `address`
-    /// display, so it is lowercase & its zero groups are elided.
+    /// - An IPv6 address is bracketed, as it appears in a URL.
+    /// - The canonical form is the `address` display, so it is lowercase & its zero groups elided.
+    ///
+    /// # Panics
+    /// Panics if the display of the `ip` does not fit the buffer, which is sized for the longest.
     pub(crate) fn new(ip: IPAddress) -> Self {
         let mut host: Self = Self {
             ip,
@@ -35,9 +38,8 @@ impl CanonicalHost {
             IPAddress::V4(ip) => write!(host, "{}", ip),
             IPAddress::V6(ip) => write!(host, "[{}]", ip),
         };
-        // The buffer fits the longest canonical host, so this cannot fail. It is asserted in every
-        // build since a partial write would silently put a truncated host in the URL rather than
-        // fail.
+        // The buffer fits the longest canonical host, so this cannot fail.
+        // It is asserted in every build, since a partial write would silently truncate the host.
         assert!(result.is_ok(), "the canonical host of '{}' is too long", ip);
 
         host
@@ -94,11 +96,11 @@ mod tests {
             ("2001:DB8::", "[2001:db8::]"),
             ("::FFFF:1.2.3.4", "[::ffff:1.2.3.4]"),
         ];
-        for (ip, expected) in test_cases {
-            let ip: IPv6Address = IPv6Address::from_str(ip).unwrap();
+        for (input, expected) in test_cases {
+            let ip: IPv6Address = IPv6Address::from_str(input).unwrap();
             let canonical: CanonicalHost = CanonicalHost::new(ip.to_ip());
-            assert_eq!(canonical.as_str(), *expected, "ip={}", ip);
-            assert_eq!(canonical.ip(), ip.to_ip(), "ip={}", ip);
+            assert_eq!(canonical.as_str(), *expected, "input={}", input);
+            assert_eq!(canonical.ip(), ip.to_ip(), "input={}", input);
         }
 
         let canonical: CanonicalHost = CanonicalHost::new(IPv4Address::LOCALHOST.to_ip());
@@ -108,25 +110,19 @@ mod tests {
     #[test]
     fn new_longest() {
         let test_cases: &[(&str, &str)] = &[
-            // All eight groups is the longest the display produces; the embedded IPv4 is not used
-            // at full width.
+            // All eight groups is the longest form the display gives.
+            // The embedded IPv4 form is not used at full width.
             (
                 "ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255",
                 "[ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff]",
             ),
-            // The embedded-IPv4 form only appears when the leading groups are zero, so it is
-            // shorter.
+            // The embedded IPv4 form only appears after zero groups, so it is shorter.
             ("::ffff:255.255.255.255", "[::ffff:255.255.255.255]"),
         ];
-        for (ip, expected) in test_cases {
-            let ip: IPv6Address = IPv6Address::from_str(ip).unwrap();
+        for (input, expected) in test_cases {
+            let ip: IPv6Address = IPv6Address::from_str(input).unwrap();
             let canonical: CanonicalHost = CanonicalHost::new(ip.to_ip());
-            assert_eq!(canonical.as_str(), *expected, "ip={}", ip);
-            assert!(
-                canonical.as_str().len() <= CanonicalHost::MAX_LEN,
-                "ip={}",
-                ip
-            );
+            assert_eq!(canonical.as_str(), *expected, "input={}", input);
         }
     }
 }

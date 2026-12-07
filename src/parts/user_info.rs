@@ -33,6 +33,7 @@ impl<'a> UserInfo<'a> {
         }
 
         // The valid chars are ASCII, so the user info is valid UTF-8.
+        debug_assert!(user_info.is_ascii());
         let user_info: &str = unsafe { core::str::from_utf8_unchecked(user_info) };
         let (username, password) = match user_info.split_once(':') {
             Some((username, password)) => (username, Some(password)),
@@ -186,10 +187,11 @@ mod tests {
             (b"", "http://host/", "http://@host/"),
             (b"u%40x:p%3A", "s://host/", "s://u%40x:p%3A@host/"),
         ];
-        for (user_info, url, expected) in test_cases {
-            let user_info: UserInfo = UserInfo::parse(user_info).unwrap();
-            let url: WebUrl = WebUrl::from_str(url).unwrap();
-            assert_eq!(user_info.to_url_string(&url), *expected, "url={}", url);
+        for (input, url, expected) in test_cases {
+            let user_info: UserInfo = UserInfo::parse(input).unwrap();
+            let result: String = user_info.to_url_string(&WebUrl::from_str(url).unwrap());
+            let message: String = format!("user_info={} url={}", input.escape_ascii(), url);
+            assert_eq!(result, *expected, "{}", message);
         }
     }
 

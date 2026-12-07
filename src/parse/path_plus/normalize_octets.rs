@@ -5,8 +5,11 @@ use enc::hex::HexDecoder;
 
 /// Gets the length of the `text` with the octets of its unreserved chars decoded.
 ///
-/// A decoded octet is two chars shorter.
+/// - A decoded octet is two chars shorter.
+/// - The `text` must be valid, so each of its '%' chars starts an octet.
 pub(crate) fn decoded_unreserved_len(text: &str) -> usize {
+    debug_assert!(is_valid_chars(text.as_bytes(), ""));
+
     let mut len: usize = text.len();
     let mut rest: &str = text;
     while let Some((_, octet, after)) = split_octet(rest) {
@@ -20,12 +23,15 @@ pub(crate) fn decoded_unreserved_len(text: &str) -> usize {
 
 /// Writes the `text` to `out` with the octets of its unreserved chars decoded.
 ///
-/// Any other octet is written as it is, so its hex digits keep their letter case.
+/// - Any other octet is written as it is, so its hex digits keep their letter case.
+/// - The `text` must be valid, so each of its '%' chars starts an octet.
 ///
 /// # RFC 3986
 /// The octet of an unreserved char is equivalent to the char & is normalized to it.
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2.2>
 pub(crate) fn write_decoded_unreserved(text: &str, out: &mut String) {
+    debug_assert!(is_valid_chars(text.as_bytes(), ""));
+
     let mut rest: &str = text;
     while let Some((before, octet, after)) = split_octet(rest) {
         out.push_str(before);
@@ -51,25 +57,18 @@ pub(crate) fn write_decoded_unreserved(text: &str, out: &mut String) {
 pub(crate) fn eq_ignore_octet_case(valid: &str, text: &str) -> bool {
     debug_assert!(is_valid_chars(valid.as_bytes(), ""));
 
-    if valid.len() != text.len() {
-        return false;
-    }
-
     // The count of the hex digits still to come in the current octet.
     let mut hex_digits: usize = 0;
-    for (a, b) in valid.bytes().zip(text.bytes()) {
-        if hex_digits != 0 {
-            hex_digits -= 1;
-            if !a.eq_ignore_ascii_case(&b) {
-                return false;
+    valid.len() == text.len()
+        && valid.bytes().zip(text.bytes()).all(|(a, b)| {
+            if hex_digits != 0 {
+                hex_digits -= 1;
+                a.eq_ignore_ascii_case(&b)
+            } else {
+                hex_digits = if a == b'%' { 2 } else { 0 };
+                a == b
             }
-        } else if a != b {
-            return false;
-        } else if a == b'%' {
-            hex_digits = 2;
-        }
-    }
-    true
+        })
 }
 
 /// Checks if any percent-encoded octet of the `text` has a lowercase hex digit.

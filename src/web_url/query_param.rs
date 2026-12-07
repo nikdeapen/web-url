@@ -88,9 +88,12 @@ impl WebUrl {
         };
 
         let added: usize = Self::push_param_len(param);
-        let at: usize = self.append_to(Part::Query, added, |url| {
-            Self::push_param(url, separator, param);
-        });
+        // The param is written in `added` bytes & its hex digits are made uppercase below.
+        let at: usize = unsafe {
+            self.append_to_unchecked(Part::Query, added, |url| {
+                Self::push_param(url, separator, param);
+            })
+        };
 
         if P::MAY_WRITE_LOWERCASE {
             parse::make_octets_uppercase(&mut self.url[at..at + added]);
@@ -126,7 +129,8 @@ impl WebUrl {
         // The query is rebuilt in one pass, starting only once a param matches.
         let mut rebuilt: String = Self::start_rebuilt_query(query, kept_len, replacement);
         let matched: usize = 1 + Self::push_params_without(&mut rebuilt, params, &is_match);
-        self.set_query_str(rebuilt.as_str());
+        // Each param is from the URL or is the replacement, whose hex digits were made uppercase.
+        unsafe { self.set_query_str_unchecked(rebuilt.as_str()) };
         matched
     }
 
@@ -195,8 +199,7 @@ impl WebUrl {
 
     /// Appends the `separator` & the `param` to the `out` string.
     ///
-    /// This is the only place a param is spelled out, so `push_param_len` must match what it
-    /// writes.
+    /// This is the only place a param is spelled out, so `push_param_len` must match it.
     fn push_param<P: WriteParam>(out: &mut String, separator: char, param: P) {
         out.push(separator);
         param.write(out);
@@ -224,9 +227,9 @@ mod tests {
 
     #[test]
     fn add_param() {
-        // Exactly one param is appended & the existing params are untouched. The '?' separator
-        // starts a query & the '&' separator follows any existing param, even the empty one of a
-        // query that is just a '?'.
+        // - Exactly one param is appended & the existing params are untouched.
+        // - The '?' separator starts a query & the '&' separator follows any existing param.
+        // - A query that is just a '?' has an empty param, so a '&' follows it too.
         let test_cases: &[(&str, &str, &str)] = &[
             ("https://host/p", "a=1", "https://host/p?a=1"),
             ("https://host/p#f", "a=1", "https://host/p?a=1#f"),
@@ -292,6 +295,8 @@ mod tests {
             ("https://host/p?", "", 1, "https://host/p"),
             ("https://host/p?&", "", 2, "https://host/p"),
             ("https://host/p?&a=1", "", 1, "https://host/p?a=1"),
+            // A trailing empty param is kept, so the query is still a '?'.
+            ("https://host/p?a=1&", "a", 1, "https://host/p?"),
             // The hex digits of an octet in the name match in either letter case.
             (
                 "https://host/p?%c3%a9=1&b=2",

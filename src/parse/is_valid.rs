@@ -1,7 +1,8 @@
 /// The set of valid chars, as a 256-bit mask indexed by the char.
 ///
-/// The valid chars are the RFC 3986 `pchar` chars plus '/' & '?', the widest set accepted by a
-/// path, query, or fragment. The '%' char is in the set since it begins a percent-encoded octet.
+/// - The valid chars are the RFC 3986 `pchar` chars plus '/' & '?'.
+/// - That is the widest set accepted by a path, query, or fragment.
+/// - The '%' char is in the set since it begins a percent-encoded octet.
 const VALID: [u64; 4] = {
     // unreserved: "-._~", sub-delims: "!$&'()*+,;=", pchar: "%:@", path & query: "/?"
     const CHARS: &[u8] = b"-._~!$&'()*+,;=%:@/?";
@@ -25,17 +26,16 @@ const VALID: [u64; 4] = {
 
 /// Checks if the char `c` is valid on its own. The chars in `exclude` are invalid.
 ///
-/// The '%' char is valid here since it begins a percent-encoded octet; the two hex digits that must
-/// follow it are checked by [`is_valid_chars`].
+/// - The '%' char is valid here since it begins a percent-encoded octet.
+/// - The two hex digits that must follow it are checked by `is_valid_chars`.
 const fn is_valid_char(c: u8, exclude: &str) -> bool {
-    // The mask is a table lookup rather than a scan since this runs once per char of every path,
-    // query, & fragment.
+    // The mask is a table lookup rather than a scan, since this runs once per char of every URL.
     if VALID[(c >> 6) as usize] & (1 << (c & 0b11_1111)) == 0 {
         return false;
     }
 
-    // The `exclude` is scanned by hand since `<[u8]>::contains` is not const. It only holds a few
-    // chars.
+    // The `exclude` is scanned by hand since `<[u8]>::contains` is not const.
+    // It only holds a few chars.
     let exclude: &[u8] = exclude.as_bytes();
     let mut index: usize = 0;
     while index < exclude.len() {
@@ -49,8 +49,8 @@ const fn is_valid_char(c: u8, exclude: &str) -> bool {
 
 /// Checks if the `chars` are valid. The chars in `exclude` are invalid.
 ///
-/// A percent-encoded octet is consumed whole, so an excluded char is only excluded literally:
-/// excluding '=' rejects the '=' char but not its `%3D` escape.
+/// - A percent-encoded octet is consumed whole, so an excluded char is only excluded literally.
+/// - So excluding '=' rejects the '=' char but not its `%3D` escape.
 ///
 /// # RFC 3986
 /// A '%' char begins a percent-encoded octet & must be followed by exactly two hex digits.
@@ -77,8 +77,10 @@ pub(crate) const fn is_valid_chars(chars: &[u8], exclude: &str) -> bool {
     true
 }
 
-/// Checks if the `s` is valid. The `s` must start with the `prefix` & the chars in `exclude` are
-/// invalid.
+/// Checks if the `s` is valid.
+///
+/// - The `s` must start with the `prefix`.
+/// - The chars in `exclude` are invalid.
 pub(crate) const fn is_valid_prefixed(s: &str, prefix: u8, exclude: &str) -> bool {
     let bytes: &[u8] = s.as_bytes();
     if bytes.is_empty() || bytes[0] != prefix {

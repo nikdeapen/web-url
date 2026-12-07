@@ -51,10 +51,10 @@ impl Offsets {
         let old_len: u32 = (range.end - range.start) as u32;
         let len: u32 = len as u32;
 
-        // The end of the `part` & the ends of the parts after it move by the change in its length.
-        // Each of those ends is at least the old length, so the subtraction cannot underflow. The
-        // part is named rather than found by its end since an empty part shares its end. The ends
-        // are shifted with branches rather than a loop, which measured faster in the mutators.
+        // - The ends of the `part` & of the parts after it move by the change in its length.
+        // - Each of those ends is at least the old length, so the subtraction cannot underflow.
+        // - The part is named rather than found by its end, since an empty part shares its end.
+        // - The ends are shifted with branches rather than a loop, which measured faster.
         let part: u8 = part as u8;
         if part <= Part::Scheme as u8 {
             self.scheme_len = self.scheme_len - old_len + len;
@@ -77,8 +77,9 @@ mod tests {
     use crate::web_url::{Offsets, Part};
     use std::ops::Range;
 
-    /// `(before, part, len, after)` with the offsets as
-    /// `[scheme_len, host_end, port_end, path_end, query_end]`.
+    /// `(before, part, len, after)`
+    ///
+    /// The offsets are `[scheme_len, host_end, port_end, path_end, query_end]`.
     type TestCase = ([u32; 5], Part, usize, [u32; 5]);
 
     fn offsets(ends: [u32; 5]) -> Offsets {

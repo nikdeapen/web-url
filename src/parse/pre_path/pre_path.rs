@@ -1,8 +1,9 @@
 use crate::ParseError;
 use crate::parse::{
-    CanonicalHost, check_no_user_info, is_authority_end, parse_host, parse_port, parse_scheme_len,
-    port_decimal_len, split_authority,
+    CanonicalHost, CanonicalPort, check_no_user_info, is_authority_end, parse_host, parse_port,
+    parse_scheme_len, port_decimal_len, split_authority,
 };
+use alloc::string::String;
 
 /// The parsing data for a web-based URL before the path.
 #[must_use]
@@ -25,6 +26,47 @@ pub(crate) struct PrePath {
 }
 
 impl PrePath {
+    //! Construction
+
+    /// Parses the pre-path portion of the URL `s`.
+    ///
+    /// The scheme & host will be validated but may be uppercase.
+    pub(crate) fn parse(s: &str) -> Result<Self, ParseError> {
+        let (scheme_len, after_scheme) = parse_scheme_len(s)?;
+        let authority: &str = Self::authority(after_scheme);
+
+        // User info is checked first so that every form of it reports the same error.
+        // Otherwise its chars fall through & the error depends on where the ':' chars are.
+        check_no_user_info(authority)?;
+
+        // The canonical host of an IP address is built once here & carried in the parts.
+        // The normalized length, the rewrite check, & the normalized URL all need it.
+        let (host_str, port_str) = split_authority(authority);
+        let ip: Option<CanonicalHost> = parse_host(host_str)?.map(CanonicalHost::new);
+        let port: Option<u16> = parse_port(port_str)?;
+        Ok(Self {
+            scheme_len,
+            host_len: host_str.len(),
+            ip,
+            port,
+            port_len: port_str.len(),
+        })
+    }
+
+    /// Gets the authority at the start of the text `after_scheme`.
+    ///
+    /// The authority is split off once, so the user info, host, & port parsers only see its text.
+    fn authority(after_scheme: &str) -> &str {
+        let authority_len: usize = after_scheme
+            .as_bytes()
+            .iter()
+            .position(|c| is_authority_end(*c))
+            .unwrap_or(after_scheme.len());
+        after_scheme.split_at(authority_len).0
+    }
+}
+
+impl PrePath {
     //! Properties
 
     /// Gets the length of the pre-path string as it appears in the parsed URL.
@@ -37,8 +79,7 @@ impl PrePath {
         self.scheme_len + 3
     }
 
-    /// Gets the index just past the host in the parsed URL. (the index of the ':' when there is a
-    /// port)
+    /// Gets the index just past the host in the parsed URL. (the ':' of a port)
     pub(crate) const fn host_end(self) -> usize {
         self.host_start() + self.host_len
     }
@@ -50,8 +91,8 @@ impl PrePath {
 
     /// Gets the length of the host string in the normalized URL. (including the '[]' brackets)
     ///
-    /// An IP address is written in its canonical form, which can be shorter or longer than the
-    /// parsed host. A domain name is unaffected since only its letter case is normalized.
+    /// - An IP address is written in its canonical form, which may be shorter or longer.
+    /// - A domain name keeps its length, since only its letter case is normalized.
     const fn canonical_host_len(self) -> usize {
         match self.ip {
             Some(ip) => ip.as_str().len(),
@@ -66,8 +107,8 @@ impl PrePath {
 
     /// Gets the length of the port string in the normalized URL. (including the ':')
     ///
-    /// This is 0 when there is no port. It is shorter than `port_len` when the parsed port was
-    /// empty or had leading zeros, & equal to it otherwise.
+    /// - This is 0 when there is no port.
+    /// - It is shorter than `port_len` when the parsed port was empty or had leading zeros.
     pub(crate) const fn canonical_port_len(self) -> usize {
         match self.port {
             Some(port) => 1 + port_decimal_len(port),
@@ -82,8 +123,8 @@ impl PrePath {
 
     /// Checks if the host must be rewritten to normalize the parsed URL `s`.
     ///
-    /// This is set when the host is an IP address that is not written in its canonical form. The
-    /// letter case is excluded since it is normalized in place & never changes the length.
+    /// - This is set when the host is an IP address that is not written in its canonical form.
+    /// - The letter case is excluded since it is normalized in place & never changes the length.
     pub(crate) fn needs_host_rewrite(self, s: &str) -> bool {
         match self.ip {
             Some(ip) => !ip.as_str().eq_ignore_ascii_case(self.host_str(s)),
@@ -101,46 +142,27 @@ impl PrePath {
     pub(crate) fn make_lowercase(self, url: &mut str) {
         url[..self.canonical_host_end()].make_ascii_lowercase()
     }
-}
 
-/// Parses the pre-path portion of the URL. The scheme & host will be validated but may be
-/// uppercase.
-pub(crate) fn parse_pre_path(s: &str) -> Result<PrePath, ParseError> {
-    let (scheme_len, after_scheme) = parse_scheme_len(s)?;
-
-    // The authority is split off once, so the user info, host, & port parsers only see its text.
-    let authority_len: usize = after_scheme
-        .as_bytes()
-        .iter()
-        .position(|c| is_authority_end(*c))
-        .unwrap_or(after_scheme.len());
-    let (authority, _) = after_scheme.split_at(authority_len);
-
-    // User info is checked before the host & port so that every form of it reports the same error.
-    // Otherwise the '@' & ':' chars fall through to the host or port parser & the reported error
-    // depends on where the colons happen to be.
-    check_no_user_info(authority)?;
-
-    // The canonical host of an IP address is built once here & carried in the parts, since the
-    // normalized length, the rewrite check, & the normalized URL all need it.
-    let (host_str, port_str) = split_authority(authority);
-    let ip: Option<CanonicalHost> = parse_host(host_str)?.map(CanonicalHost::new);
-    let port: Option<u16> = parse_port(port_str)?;
-    let pre_path: PrePath = PrePath {
-        scheme_len,
-        host_len: host_str.len(),
-        ip,
-        port,
-        port_len: port_str.len(),
-    };
-    Ok(pre_path)
+    /// Writes the normalized pre-path of the parsed URL `s` to `url`, apart from its letter case.
+    ///
+    /// An IP address host is written in its canonical form & the port without leading zeros.
+    pub(crate) fn write_normalized(self, s: &str, url: &mut String) {
+        url.push_str(&s[..self.host_start()]);
+        match self.ip {
+            Some(ip) => url.push_str(ip.as_str()),
+            None => url.push_str(self.host_str(s)),
+        }
+        if let Some(port) = self.port {
+            url.push_str(CanonicalPort::new(port).as_str());
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::ParseError;
     use crate::ParseError::{InvalidHost, InvalidScheme, UserInfoNotSupported};
-    use crate::parse::{CanonicalHost, PrePath, parse_pre_path};
+    use crate::parse::{CanonicalHost, PrePath};
     use address::{IPv4Address, IPv6Address};
 
     #[test]
@@ -303,7 +325,7 @@ mod tests {
             ),
         ];
         for (input, expected) in test_cases {
-            let result: Result<PrePath, ParseError> = parse_pre_path(input);
+            let result: Result<PrePath, ParseError> = PrePath::parse(input);
             assert_eq!(result, *expected, "input={}", input);
         }
     }

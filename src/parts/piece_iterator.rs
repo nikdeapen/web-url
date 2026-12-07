@@ -1,8 +1,9 @@
+use core::fmt::{Debug, Formatter};
 use core::iter::FusedIterator;
 
 /// An iterator over the separated pieces of a string.
 #[must_use]
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct PieceIterator<'a> {
     rest: Option<&'a str>,
     separator: u8,
@@ -15,6 +16,8 @@ impl<'a> PieceIterator<'a> {
     ///
     /// The `separator` must be an ASCII char.
     pub(crate) const fn new(s: &'a str, separator: u8) -> Self {
+        debug_assert!(separator.is_ascii());
+
         Self {
             rest: Some(s),
             separator,
@@ -59,6 +62,15 @@ impl<'a> DoubleEndedIterator for PieceIterator<'a> {
 
 impl<'a> FusedIterator for PieceIterator<'a> {}
 
+impl Debug for PieceIterator<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PieceIterator")
+            .field("rest", &self.rest)
+            .field("separator", &char::from(self.separator))
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::PieceIterator;
@@ -99,9 +111,25 @@ mod tests {
                     taken,
                     high
                 );
-                pieces.next();
+                // The pieces are taken from both ends, so both ends shrink the hint.
+                if taken % 2 == 0 {
+                    pieces.next();
+                } else {
+                    pieces.next_back();
+                }
             }
+            assert_eq!(pieces.size_hint(), (0, Some(0)), "s={}", s);
         }
+    }
+
+    #[test]
+    fn debug() {
+        let pieces: PieceIterator = PieceIterator::new("a&b", b'&');
+        let debug: String = format!("{:?}", pieces);
+        assert_eq!(
+            debug,
+            "PieceIterator { rest: Some(\"a&b\"), separator: '&' }"
+        );
     }
 
     #[test]

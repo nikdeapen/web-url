@@ -1,8 +1,5 @@
 use crate::ParseError::UrlTooLong;
-use crate::parse::{
-    CanonicalPort, PathPlus, PrePath, parse_path_plus, parse_pre_path, parse_query_plus,
-    write_canonical_path,
-};
+use crate::parse::{PathPlus, PrePath, write_canonical_path};
 use crate::web_url::Offsets;
 use crate::{ParseError, WebUrl};
 use alloc::string::String;
@@ -25,6 +22,52 @@ pub(crate) struct Parts {
 }
 
 impl Parts {
+    //! Construction
+
+    /// Parses & validates the web-based URL `s` without allocating.
+    ///
+    /// - The URL is **not** required to have an explicit path.
+    /// - When it does not, `needs_slash` will be set on the returned parts.
+    /// - The caller then inserts the '/' at `slash_index()` when it builds the normalized URL.
+    pub(crate) fn parse(s: &str) -> Result<Self, ParseError> {
+        let pre_path: PrePath = PrePath::parse(s)?;
+
+        // The authority ends at a '/', '?', or '#' char, or at the end of the URL.
+        // Only a '/' starts an explicit path, since the others imply the path is a single '/'.
+        let after_authority: &str = &s[pre_path.len()..];
+        let needs_slash: bool = !after_authority.starts_with('/');
+        let path_plus: PathPlus = if needs_slash {
+            PathPlus::parse_query_plus(after_authority)?
+        } else {
+            PathPlus::parse(after_authority)?
+        };
+
+        let parts: Self = Self {
+            pre_path,
+            path_plus,
+            needs_slash,
+            needs_host_rewrite: pre_path.needs_host_rewrite(s),
+        };
+        parts.check_len(s.len())
+    }
+
+    /// Checks that the normalized URL for a parsed URL of `len` chars fits [WebUrl::MAX_LEN].
+    ///
+    /// - The normalized length is checked, since that is the URL that is stored.
+    /// - It is checked before anything is built, so a URL that is too long is never modified.
+    ///
+    /// # Errors
+    /// - [ParseError::UrlTooLong] if the normalized URL is longer than [WebUrl::MAX_LEN].
+    const fn check_len(self, len: usize) -> Result<Self, ParseError> {
+        if self.normalized_len(len) > WebUrl::MAX_LEN {
+            Err(UrlTooLong)
+        } else {
+            Ok(self)
+        }
+    }
+}
+
+impl Parts {
     //! Properties
 
     /// Checks if the port must be rewritten to normalize the URL.
@@ -44,8 +87,7 @@ impl Parts {
 
     /// Checks if the host, port, or path must be rewritten to normalize the URL.
     ///
-    /// A rewrite changes the length of the URL before the query, so it cannot be normalized in
-    /// place.
+    /// A rewrite changes the length of the URL before the query, so it isn't normalized in place.
     pub(crate) const fn needs_rewrite(self) -> bool {
         self.needs_host_rewrite || self.needs_port_rewrite() || self.needs_path_rewrite()
     }
@@ -71,19 +113,19 @@ impl Parts {
 
     /// Gets the index the '/' must be inserted at. (only meaningful when `needs_slash` is set)
     ///
-    /// This is an index into the parsed URL, so it is only valid when neither the host nor the port
-    /// is rewritten.
+    /// - This is an index into the parsed URL.
+    /// - So it is only valid when neither the host nor the port is rewritten.
     pub(crate) const fn slash_index(self) -> usize {
         self.pre_path.len()
     }
 
     /// Gets the offsets of the normalized URL.
     ///
-    /// The normalized URL never exceeds `WebUrl::MAX_LEN` since `parse_parts` checks it, so every
-    /// offset fits a `u32`.
+    /// The normalized URL never exceeds [WebUrl::MAX_LEN] since `parse` checks it.
+    /// So every offset fits a `u32`.
     pub(crate) const fn offsets(self) -> Offsets {
-        // The canonical lengths are used since the offsets are into the normalized URL, in which an
-        // IP address host may be shorter or longer & the port & path may be shorter.
+        // The canonical lengths are used since the offsets are into the normalized URL.
+        // An IP address host may be shorter or longer there & the port & path may be shorter.
         let port_end: usize = self.pre_path.canonical_len();
         let path_end: usize = port_end + self.path_plus.canonical_path_len;
         Offsets {
@@ -96,25 +138,15 @@ impl Parts {
     }
 }
 
-/// Writes the normalized URL for the parsed URL `s` to `url`.
+/// Writes the normalized URL for the parsed URL `s` to `url`, apart from its letter case.
 ///
-/// The `parts` must have been parsed from `s`. The scheme & a domain host keep their letter case
-/// here; they are lowercased in place once the URL string is built.
-/// The hex digits of the percent-encoded octets keep their letter case here in the same way.
+/// - The `parts` must have been parsed from `s`.
+/// - The scheme & a domain host are made lowercase in place once the URL string is built.
+/// - The hex digits of the percent-encoded octets are made uppercase in the same way.
 pub(crate) fn write_normalized(s: &str, parts: Parts, url: &mut String) {
-    let pre_path: PrePath = parts.pre_path;
+    parts.pre_path.write_normalized(s, url);
 
-    url.push_str(&s[..pre_path.host_start()]);
-    if let Some(ip) = pre_path.ip {
-        url.push_str(ip.as_str());
-    } else {
-        url.push_str(pre_path.host_str(s));
-    }
-    if let Some(port) = pre_path.port {
-        url.push_str(CanonicalPort::new(port).as_str());
-    }
-
-    let after_authority: &str = &s[pre_path.len()..];
+    let after_authority: &str = &s[parts.pre_path.len()..];
     if parts.needs_slash {
         // The URL has no explicit path, so the implied '/' precedes the query & fragment.
         url.push('/');
@@ -126,46 +158,12 @@ pub(crate) fn write_normalized(s: &str, parts: Parts, url: &mut String) {
     }
 }
 
-/// Parses & validates the web-based URL `s` without allocating.
-///
-/// The URL is **not** required to have an explicit path. When it does not, `needs_slash` will be
-/// set on the returned parts & the caller is responsible for inserting the '/' at `slash_index()`
-/// when it builds the normalized URL string.
-pub(crate) fn parse_parts(s: &str) -> Result<Parts, ParseError> {
-    let pre_path: PrePath = parse_pre_path(s)?;
-    let needs_host_rewrite: bool = pre_path.needs_host_rewrite(s);
-
-    // The authority is terminated by a '/', '?', or '#' char, or by the end of the URL. Only the
-    // '/' case has an explicit path; the others imply the path is a single '/'.
-    let after_authority: &str = &s[pre_path.len()..];
-    let needs_slash: bool = !after_authority.starts_with('/');
-    let path_plus: PathPlus = if needs_slash {
-        parse_query_plus(after_authority)?
-    } else {
-        parse_path_plus(after_authority)?
-    };
-
-    let parts: Parts = Parts {
-        pre_path,
-        path_plus,
-        needs_slash,
-        needs_host_rewrite,
-    };
-
-    // The normalized length is checked, since that is the URL that is stored. It is checked here,
-    // before anything is built, so a URL that is too long is never modified.
-    if parts.normalized_len(s.len()) > WebUrl::MAX_LEN {
-        return Err(UrlTooLong);
-    }
-    Ok(parts)
-}
-
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::{InvalidHost, InvalidPath, InvalidQuery, InvalidScheme};
-    use crate::parse::{Parts, parse_parts, write_normalized};
+    use crate::ParseError::{InvalidHost, InvalidPath, InvalidQuery, InvalidScheme, UrlTooLong};
+    use crate::parse::{Parts, write_normalized};
     use crate::web_url::Offsets;
+    use crate::{ParseError, WebUrl};
 
     /// The summary of the parsed parts. `(needs_slash, slash_index, path_len, query_len)`
     type Summary = (bool, usize, usize, usize);
@@ -174,7 +172,7 @@ mod tests {
     type OffsetsSummary = (u32, u32, u32, u32, u32);
 
     fn parts_of(s: &str) -> Result<Summary, ParseError> {
-        parse_parts(s).map(|p: Parts| {
+        Parts::parse(s).map(|p: Parts| {
             (
                 p.needs_slash,
                 p.slash_index(),
@@ -233,9 +231,9 @@ mod tests {
             ("http://[::FFFF:1.2.3.4]/", "http://[::ffff:1.2.3.4]/"),
         ];
         for (input, expected) in test_cases {
-            let parts: Parts = parse_parts(input).unwrap();
+            let parts: Parts = Parts::parse(input).unwrap();
 
-            let mut result: String = String::new();
+            let mut result: String = String::default();
             write_normalized(input, parts, &mut result);
             assert_eq!(result, *expected, "input={}", input);
 
@@ -247,8 +245,7 @@ mod tests {
                 input
             );
 
-            // A URL written back unchanged, ignoring the letter case, is exactly the one that needs no
-            // rewrite.
+            // A URL is written back unchanged, ignoring the case, exactly when it is normalized.
             assert_eq!(
                 parts.is_normalized(),
                 input.eq_ignore_ascii_case(&result),
@@ -270,7 +267,7 @@ mod tests {
             ("s://127.0.0.1:/?", (1, 13, 13, 14, 15)),
         ];
         for (input, expected) in test_cases {
-            let offsets: Offsets = parse_parts(input).unwrap().offsets();
+            let offsets: Offsets = Parts::parse(input).unwrap().offsets();
             let result: OffsetsSummary = (
                 offsets.scheme_len,
                 offsets.host_end,
@@ -279,6 +276,23 @@ mod tests {
                 offsets.query_end,
             );
             assert_eq!(result, *expected, "input={}", input);
+        }
+    }
+
+    #[test]
+    #[cfg(target_pointer_width = "64")]
+    fn check_len() {
+        // The normalized length is checked, so an implied '/' counts toward it.
+        let test_cases: &[(&str, usize, Result<(), ParseError>)] = &[
+            ("http://host/", WebUrl::MAX_LEN, Ok(())),
+            ("http://host/", WebUrl::MAX_LEN + 1, Err(UrlTooLong)),
+            ("http://host", WebUrl::MAX_LEN - 1, Ok(())),
+            ("http://host", WebUrl::MAX_LEN, Err(UrlTooLong)),
+        ];
+        for (url, len, expected) in test_cases {
+            let parts: Parts = Parts::parse(url).unwrap();
+            let result: Result<(), ParseError> = parts.check_len(*len).map(|_| ());
+            assert_eq!(result, *expected, "url={} len={}", url, len);
         }
     }
 }

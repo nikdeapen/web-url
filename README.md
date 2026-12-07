@@ -57,6 +57,11 @@ Without `std` the crate builds for targets that have `alloc` but not `std`:
 web-url = { version = "0.13.0", default-features = false }
 ```
 
+## Rust Version
+
+The minimum supported Rust version is the `rust-version` in `Cargo.toml`, which the build checks.
+Raising it is a minor version change, not a breaking one.
+
 ## The URL Format
 
 ```text
@@ -100,7 +105,8 @@ assert_eq!(user_info.decoded_password().unwrap().as_deref(), Some("p@ss"));
 assert_eq!(user_info.to_url_string(&url), "https://user:p%40ss@example.com/");
 ```
 
-- The user info follows RFC 3986, so an '@' or ':' char in a password is written as `%40` or `%3A`.
+- The user info follows RFC 3986, so an '@' char in it is written as `%40` & a ':' char in the
+  username as `%3A`, since the username ends at the first ':'.
 - The `Debug` output of a `UserInfo` never shows its username or password & it has no `Display`
   output, since some services put a token in the username.
 
@@ -274,3 +280,9 @@ assert_eq!(join("#end"), "https://example.com/docs/guide/intro?v=1#end");
 assert_eq!(join("//cdn.example.com/app.js"), "https://cdn.example.com/app.js");
 assert_eq!(join("http://other.com"), "http://other.com/");
 ```
+
+## Issues & Contributing
+
+See [ISSUES.md](https://github.com/nikdeapen/web-url/blob/master/ISSUES.md) for issues,
+[FUTURE.md](https://github.com/nikdeapen/web-url/blob/master/FUTURE.md) for future work &
+[CONTRIBUTING.md](https://github.com/nikdeapen/web-url/blob/master/CONTRIBUTING.md) for guidelines.

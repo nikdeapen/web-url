@@ -7,7 +7,7 @@ This guide outlines how contributions should be made to the codebase.
 The `master` branch is protected, so every change is made on a branch & merged with a pull request.
 
 - Each pull request is one coherent change.
-- The build workflow must pass. It runs the same checks as:
+- The build workflow must pass. Its checks include:
 
 ```sh
 cargo fmt --all -- --check
@@ -33,7 +33,7 @@ The dictionary gives the fuzzer the URL tokens that it is unlikely to find by it
 
 Each target checks the crate against a second implementation of the documented rules:
 
-- `parse`: the parser & its normalization, one part of the URL at a time.
+- `parse`: the parser & its normalization, one part of the URL at a time, & the user info split.
 - `join`: the reference resolution, with the algorithm of RFC 3986.
 - `mutate`: the mutation of each part, which must be the same as parsing the URL with that part.
 - `params`: the query param mutations, with the params as a list.

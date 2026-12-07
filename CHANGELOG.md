@@ -11,8 +11,8 @@
 - Added `WebUrl::parse_with_user_info` to split the user info off a URL as a `UserInfo`, with its
   username & password. The `WebUrl` still never holds it. Invalid user info is the new
   `ParseError::InvalidUserInfo` error.
-- Added `WebUrl::parse` to parse a URL from bytes. A URL is ASCII, so the bytes are never checked as
-  UTF-8.
+- Added `WebUrl::parse` to parse a URL from bytes. A URL is ASCII, so the bytes are checked as ASCII
+  rather than as UTF-8.
 - Added the `serde` feature, which adds the `Serialize` & `Deserialize` impls of `WebUrl`. A URL is
   written as its string in every format. It also turns on the `serde` feature of `address`.
 - Added `no_std` support. The crate always needs `alloc`, since a `WebUrl` owns its string.
@@ -22,6 +22,11 @@
 ### Other Changes
 
 - Raised the `enc` dependency from 0.21 to 0.22. It is not part of the public API.
+- Fixed the error of a bad port after a bracketed host, so `http://[::1]:80]/` is an `InvalidPort`
+  error rather than `InvalidHost`.
+- Made `WebUrl::host` `const`.
+- Changed the `Debug` output of `PathSegments`, `DecodedPathSegments`, & `QueryParams` to show the
+  separator as a char.
 
 ## 0.13.0
 
