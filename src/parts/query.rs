@@ -102,6 +102,7 @@ impl<'a> Display for Query<'a> {
 #[cfg(test)]
 mod tests {
     use crate::Query;
+    use std::format;
 
     #[test]
     fn is_valid() {

@@ -156,6 +156,9 @@ mod tests {
     use crate::Error::InvalidPath;
     use crate::{Error, ValueError, WebUrl};
     use std::borrow::Cow;
+    use std::boxed::Box;
+    use std::format;
+    use std::string::{String, ToString};
 
     #[test]
     fn redacted_value() {

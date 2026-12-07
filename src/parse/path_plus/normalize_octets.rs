@@ -144,6 +144,7 @@ mod tests {
         Octets, decoded_unreserved_len, eq_ignore_octet_case, has_lowercase_octet,
         make_octets_uppercase, write_decoded_unreserved,
     };
+    use std::string::String;
 
     #[test]
     fn decoded_unreserved() {

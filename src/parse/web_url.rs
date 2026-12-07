@@ -128,6 +128,7 @@ mod tests {
     };
     use crate::{Error, UserInfo, ValueError, WebUrl};
     use std::str::FromStr;
+    use std::string::{String, ToString};
 
     type TestCase<'a> = (&'a str, Result<&'a str, Error>);
 

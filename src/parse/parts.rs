@@ -166,6 +166,7 @@ mod tests {
     use crate::parse::{Parts, write_normalized};
     use crate::web_url::Offsets;
     use crate::{Error, WebUrl};
+    use std::string::String;
 
     /// The summary of the parsed parts. `(needs_slash, slash_index, path_len, query_len)`
     type Summary = (bool, usize, usize, usize);

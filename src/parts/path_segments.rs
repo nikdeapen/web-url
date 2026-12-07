@@ -56,6 +56,7 @@ impl<'a> FusedIterator for PathSegments<'a> {}
 #[cfg(test)]
 mod tests {
     use crate::Path;
+    use std::vec::Vec;
 
     #[test]
     fn segments() {

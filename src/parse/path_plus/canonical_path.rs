@@ -108,6 +108,7 @@ fn ends_with_dot_segment(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use crate::parse::{Octets, canonical_path_len, write_canonical_path};
+    use std::string::String;
 
     /// The segments of the generated paths.
     ///

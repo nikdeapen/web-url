@@ -45,6 +45,7 @@
 - Fixed the `Debug` output of a `ValueError<String>`, which showed the user info of a URL with a tab
   or a newline among the slashes after its scheme, like `http:/\t/user:pass@host/`.
 - Made `WebUrl::host` `const`.
+- Changed the Rust version policy, so raising the minimum Rust version is a breaking change.
 - Added examples to the docs of `WebUrl`, the component types, & the error types.
 - Changed the `Debug` output of `PathSegments`, `DecodedPathSegments`, & `QueryParams` to show the
   separator as a char.

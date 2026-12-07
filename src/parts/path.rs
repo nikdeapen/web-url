@@ -108,6 +108,7 @@ impl<'a> Display for Path<'a> {
 #[cfg(test)]
 mod tests {
     use crate::Path;
+    use std::format;
 
     #[test]
     fn is_valid() {

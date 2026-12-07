@@ -159,6 +159,7 @@ impl<'a> Display for Scheme<'a> {
 #[cfg(test)]
 mod tests {
     use crate::Scheme;
+    use std::format;
 
     #[test]
     fn is_valid() {

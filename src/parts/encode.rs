@@ -41,6 +41,7 @@ pub(crate) fn push_percent_encoded(out: &mut String, text: &str) {
 mod tests {
     use crate::parts::decode::{form_decode, percent_decode};
     use crate::parts::encode::{ENCODER, is_unreserved, percent_encoded_len, push_percent_encoded};
+    use std::string::String;
 
     #[test]
     fn unreserved() {

@@ -43,6 +43,7 @@ mod tests {
     use std::collections::{BTreeSet, HashSet};
     use std::hash::{Hash, Hasher};
     use std::str::FromStr;
+    use std::vec::Vec;
 
     fn hash_of<T: Hash + ?Sized>(value: &T) -> u64 {
         let mut hasher: DefaultHasher = DefaultHasher::new();

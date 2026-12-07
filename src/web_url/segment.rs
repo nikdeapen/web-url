@@ -76,6 +76,7 @@ mod tests {
     use crate::Error::InvalidPathSegment;
     use crate::WebUrl;
     use std::str::FromStr;
+    use std::string::{String, ToString};
 
     #[test]
     fn add_segment() {

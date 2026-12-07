@@ -74,6 +74,9 @@ impl Debug for PieceIterator<'_> {
 #[cfg(test)]
 mod tests {
     use crate::PieceIterator;
+    use std::format;
+    use std::string::String;
+    use std::vec::Vec;
 
     #[test]
     fn iterate() {

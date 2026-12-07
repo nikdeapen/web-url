@@ -117,6 +117,7 @@ mod tests {
     use crate::Error::InvalidUtf8;
     use crate::{Error, Fragment};
     use std::borrow::Cow;
+    use std::format;
 
     #[test]
     fn is_valid() {

@@ -103,6 +103,7 @@ impl WriteParam for DecodedParam<'_> {
 mod tests {
     use crate::{QueryParam, WebUrl};
     use std::str::FromStr;
+    use std::string::String;
 
     #[test]
     fn add_decoded_param() {
