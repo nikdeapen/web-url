@@ -12,7 +12,7 @@ component types.
 ## Usage
 
 ```toml
-web-url = "0.13.0"
+web-url = "0.14.0"
 ```
 
 ## Example
@@ -57,7 +57,7 @@ feature selects what it builds on:
 Without `std` the crate builds for targets that have `alloc` but not `std`:
 
 ```toml
-web-url = { version = "0.13.0", default-features = false }
+web-url = { version = "0.14.0", default-features = false }
 ```
 
 ## Rust Version

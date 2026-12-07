@@ -1,6 +1,6 @@
 [package]
 name = "web-url"
-version = "0.13.0"
+version = "0.14.0"
 description = "This library aids in processing web-based URLs."
 repository = "https://github.com/nikdeapen/web-url"
 edition = "2024"
