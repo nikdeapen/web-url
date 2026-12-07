@@ -3,10 +3,12 @@
 use libfuzzer_sys::fuzz_target;
 use std::borrow::Cow;
 use std::fmt::Debug;
+use std::str::FromStr;
 use web_url::Error::{
-    InvalidFragment, InvalidPath, InvalidQuery, InvalidQueryParam, InvalidScheme, InvalidUtf8,
+    InvalidFragment, InvalidPath, InvalidQuery, InvalidQueryParam, InvalidScheme, InvalidUserInfo,
+    InvalidUtf8,
 };
-use web_url::{Error, Fragment, Path, Query, QueryParam, Scheme};
+use web_url::{Error, Fragment, Path, Query, QueryParam, Scheme, UserInfo, WebUrl};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(text) = std::str::from_utf8(data) {
@@ -15,6 +17,7 @@ fuzz_target!(|data: &[u8]| {
         check_query(text);
         check_fragment(text);
         check_param(text);
+        check_user_info(text);
     }
 });
 
@@ -55,6 +58,14 @@ fn decode(text: &str, form: bool) -> Result<Cow<'static, str>, Error> {
     }
     let decoded: Option<String> = String::from_utf8(decoded).ok();
     decoded.map(Cow::Owned).ok_or(InvalidUtf8)
+}
+
+/// Splits the `text` at its first `c` char, which starts neither part.
+fn split_once(text: &str, c: char) -> (&str, Option<&str>) {
+    match text.split_once(c) {
+        Some((before, after)) => (before, Some(after)),
+        None => (text, None),
+    }
 }
 
 /// Checks that the `iter` has the `expected` items from both of its ends.
@@ -172,6 +183,7 @@ fn check_fragment(text: &str) {
     if let Ok(fragment) = fragment {
         assert_eq!(fragment.value(), &text[1..]);
         assert_eq!(fragment.to_string(), text);
+        assert_eq!(fragment.decoded_value(), decode(&text[1..], false));
     }
 }
 
@@ -188,10 +200,7 @@ fn check_param(text: &str) {
         valid && !text.contains('=')
     );
 
-    let (name, value): (&str, Option<&str>) = match text.split_once('=') {
-        Some((name, value)) => (name, Some(value)),
-        None => (text, None),
-    };
+    let (name, value): (&str, Option<&str>) = split_once(text, '=');
     let param: Result<QueryParam, Error> = QueryParam::new(text);
     let expected: Result<(&str, Option<&str>), Error> = if valid {
         Ok((name, value))
@@ -216,4 +225,56 @@ fn check_decoded(param: QueryParam, text: &str) {
 
     let value: Option<Result<Cow<str>, Error>> = param.value().map(|value| decode(value, true));
     assert_eq!(param.decoded_value(), value.transpose());
+}
+
+/// Checks the user info of the `text`, which is valid chars but the '/', '?', & '@' chars.
+///
+/// - The username is before the first ':' char, so it does not have one.
+/// - The password is after the first ':' char, so it may have one.
+fn check_user_info(text: &str) {
+    let valid: bool = check_user_info_is_valid(text);
+    let (username, password): (&str, Option<&str>) = split_once(text, ':');
+    let user_info: Result<UserInfo, Error> = UserInfo::new(text);
+    let expected: Result<(&str, Option<&str>), Error> =
+        valid.then_some((username, password)).ok_or(InvalidUserInfo);
+    let result: Result<(&str, Option<&str>), Error> =
+        user_info.map(|user_info| (user_info.username(), user_info.password()));
+    assert_eq!(result, expected);
+    assert_eq!(UserInfo::from_parts(username, password), user_info);
+    assert_eq!(UserInfo::try_from(text), user_info);
+
+    if let Ok(user_info) = user_info {
+        check_user_info_use(user_info);
+    }
+}
+
+/// Checks the validity checks of the user info `text` & gets whether it is valid.
+fn check_user_info_is_valid(text: &str) -> bool {
+    let valid: bool = is_valid(text) && !text.contains(['/', '?', '@']);
+    assert_eq!(UserInfo::is_valid(text), valid);
+    assert_eq!(UserInfo::is_valid_password(text), valid);
+    assert_eq!(
+        UserInfo::is_valid_username(text),
+        valid && !text.contains(':')
+    );
+    valid
+}
+
+/// Checks the decoded text of the `user_info` & that it is read back from a URL with it.
+///
+/// A '+' char is not a space, since the user info is not form-encoded.
+fn check_user_info_use(user_info: UserInfo) {
+    assert_eq!(
+        user_info.decoded_username(),
+        decode(user_info.username(), false)
+    );
+    let password: Option<Result<Cow<str>, Error>> =
+        user_info.password().map(|password| decode(password, false));
+    assert_eq!(user_info.decoded_password(), password.transpose());
+
+    let url: WebUrl = WebUrl::from_str("http://host/").unwrap();
+    let text: String = user_info.to_url_string(&url);
+    let parsed: Result<(WebUrl, Option<UserInfo>), Error> =
+        WebUrl::parse_with_user_info(text.as_bytes());
+    assert_eq!(parsed, Ok((url, Some(user_info))));
 }

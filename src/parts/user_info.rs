@@ -8,7 +8,8 @@ use core::fmt::{Debug, Formatter};
 ///
 /// - A [WebUrl] never holds user info, so this is split off by [WebUrl::parse_with_user_info].
 /// - It can also be created from its text & written into a URL with `to_url_string`.
-/// - The text is percent-encoded, like the text of the other component types.
+/// - The text is percent-encoded, like the text of the component types.
+/// - The text is kept as it is written, so `%7e` & `~` are different usernames to `Eq`.
 /// - The `username` may be empty & the `password` may be empty or absent.
 /// - The `Debug` output never shows the username or the password & there is no `Display` output.
 ///
@@ -54,7 +55,7 @@ impl<'a> UserInfo<'a> {
     /// Checks if the `user_info` is valid.
     #[must_use]
     pub const fn is_valid(user_info: &str) -> bool {
-        let (username, password) = Self::split(user_info);
+        let (username, password) = parse::split_at_first(user_info, b':');
         Self::is_valid_parts(username, password)
     }
 
@@ -66,22 +67,6 @@ impl<'a> UserInfo<'a> {
                 None => true,
             }
     }
-
-    /// Splits the `user_info` into a username & optional password at its first ':' char.
-    const fn split(user_info: &str) -> (&str, Option<&str>) {
-        // The ':' char is found by hand since `str::split_once` is not const.
-        let bytes: &[u8] = user_info.as_bytes();
-        let mut index: usize = 0;
-        while index < bytes.len() {
-            if bytes[index] == b':' {
-                let (username, password) = user_info.split_at(index);
-                let (_, password) = password.split_at(1);
-                return (username, Some(password));
-            }
-            index += 1;
-        }
-        (user_info, None)
-    }
 }
 
 impl<'a> UserInfo<'a> {
@@ -92,7 +77,7 @@ impl<'a> UserInfo<'a> {
     /// # Errors
     /// - [Error::InvalidUserInfo] if the `user_info` is not valid.
     pub const fn new(user_info: &'a str) -> Result<Self, Error> {
-        let (username, password) = Self::split(user_info);
+        let (username, password) = parse::split_at_first(user_info, b':');
         Self::from_parts(username, password)
     }
 
@@ -100,9 +85,10 @@ impl<'a> UserInfo<'a> {
     ///
     /// # Safety
     /// The `user_info` must be valid.
+    #[inline]
     pub const unsafe fn new_unchecked(user_info: &'a str) -> Self {
         // A valid user info split at its first ':' char is a valid username & password.
-        let (username, password) = Self::split(user_info);
+        let (username, password) = parse::split_at_first(user_info, b':');
         unsafe { Self::from_parts_unchecked(username, password) }
     }
 
@@ -185,7 +171,7 @@ impl<'a> UserInfo<'a> {
     }
 }
 
-impl UserInfo<'_> {
+impl<'a> UserInfo<'a> {
     //! Writing
 
     /// Writes the `url` with this user info after its `//`.
@@ -212,7 +198,7 @@ impl UserInfo<'_> {
     }
 }
 
-impl Debug for UserInfo<'_> {
+impl<'a> Debug for UserInfo<'a> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         // The username is hidden too, since some services put a token there.
         f.debug_struct("UserInfo")
@@ -223,6 +209,7 @@ impl Debug for UserInfo<'_> {
 }
 
 /// The debug output in place of a username or a password.
+#[must_use]
 struct Redacted;
 
 impl Debug for Redacted {
@@ -235,6 +222,7 @@ impl Debug for Redacted {
 mod tests {
     use crate::Error::{InvalidUserInfo, InvalidUtf8};
     use crate::{Error, UserInfo, WebUrl};
+    use std::borrow::Cow;
     use std::str::FromStr;
 
     #[test]
@@ -272,6 +260,10 @@ mod tests {
                     .map(|user_info| (user_info.username(), user_info.password()));
                 assert_eq!(result, *expected, "text={}", text);
                 assert_eq!(UserInfo::is_valid(text), expected.is_ok(), "text={}", text);
+                if expected.is_ok() {
+                    let user_info: UserInfo = unsafe { UserInfo::new_unchecked(text) };
+                    assert_eq!(Ok(user_info), UserInfo::new(text), "text={}", text);
+                }
             }
         }
     }
@@ -298,21 +290,36 @@ mod tests {
             let is_valid: bool = UserInfo::is_valid_username(username)
                 && password.is_none_or(UserInfo::is_valid_password);
             assert_eq!(is_valid, *expected, "{}", message);
+            if *expected {
+                let user_info: UserInfo =
+                    unsafe { UserInfo::from_parts_unchecked(username, *password) };
+                assert_eq!(user_info.username(), *username, "{}", message);
+                assert_eq!(user_info.password(), *password, "{}", message);
+            }
         }
     }
 
     #[test]
     fn decoded() {
-        let user_info: UserInfo = UserInfo::parse(b"u%40x+y:p%3Ass%20word+").unwrap();
-        assert_eq!(user_info.decoded_username().unwrap(), "u@x+y");
-        assert_eq!(user_info.decoded_password().unwrap().unwrap(), "p:ss word+");
-
-        let user_info: UserInfo = UserInfo::parse(b"user").unwrap();
-        assert_eq!(user_info.decoded_password(), Ok(None));
-
-        let user_info: UserInfo = UserInfo::parse(b"%ff:%c3").unwrap();
-        assert_eq!(user_info.decoded_username(), Err(InvalidUtf8));
-        assert_eq!(user_info.decoded_password(), Err(InvalidUtf8));
+        type Expected<'a> = (Result<&'a str, Error>, Result<Option<&'a str>, Error>);
+        let test_cases: &[(&str, Expected)] = &[
+            // A '+' char is not a space, since the user info is not form-encoded.
+            (
+                "u%40x+y:p%3Ass%20word+",
+                (Ok("u@x+y"), Ok(Some("p:ss word+"))),
+            ),
+            ("user", (Ok("user"), Ok(None))),
+            ("user:", (Ok("user"), Ok(Some("")))),
+            ("%ff:%c3", (Err(InvalidUtf8), Err(InvalidUtf8))),
+        ];
+        for (input, (username, password)) in test_cases {
+            let user_info: UserInfo = UserInfo::new(input).unwrap();
+            let expected: Result<Cow<str>, Error> = username.map(Cow::Borrowed);
+            assert_eq!(user_info.decoded_username(), expected, "input={}", input);
+            let expected: Result<Option<Cow<str>>, Error> =
+                password.map(|password| password.map(Cow::Borrowed));
+            assert_eq!(user_info.decoded_password(), expected, "input={}", input);
+        }
     }
 
     #[test]
@@ -326,9 +333,15 @@ mod tests {
         ];
         for (input, url, expected) in test_cases {
             let user_info: UserInfo = UserInfo::parse(input).unwrap();
-            let result: String = user_info.to_url_string(&WebUrl::from_str(url).unwrap());
+            let url: WebUrl = WebUrl::from_str(url).unwrap();
+            let result: String = user_info.to_url_string(&url);
             let message: String = format!("user_info={} url={}", input.escape_ascii(), url);
             assert_eq!(result, *expected, "{}", message);
+
+            // The string reads back as the same URL & user info.
+            let parsed: (WebUrl, Option<UserInfo>) =
+                WebUrl::parse_with_user_info(result.as_bytes()).unwrap();
+            assert_eq!(parsed, (url, Some(user_info)), "{}", message);
         }
     }
 

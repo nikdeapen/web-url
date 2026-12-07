@@ -14,11 +14,22 @@ cargo fmt --all -- --check
 cargo test --all-features
 cargo clippy --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
-cargo check --no-default-features --target thumbv7em-none-eabihf
-cargo check --no-default-features --features serde --target thumbv7em-none-eabihf
+cargo clippy --no-default-features --features serde --target thumbv7em-none-eabihf -- -D warnings
+cargo test --no-default-features --features serde --lib
 cargo fmt --manifest-path fuzz/Cargo.toml -- --check
 cargo clippy --manifest-path fuzz/Cargo.toml -- -D warnings
 ```
+
+## Commits
+
+A commit message is a tag & one sentence, with no description.
+
+```text
+[web_url] Added the path segment mutations.
+```
+
+The tag is the area of the change, like `[parse]`, `[web_url]` or `[serde]`. It is `[cargo]` for the
+project outside of `src/` & `[*]` for a change across many areas.
 
 ## Fuzzing
 
@@ -37,7 +48,7 @@ Each target checks the crate against a second implementation of the documented r
 - `join`: the reference resolution, with the algorithm of RFC 3986.
 - `mutate`: the mutation of each part, which must be the same as parsing the URL with that part.
 - `params`: the query param mutations, with the params as a list.
-- `parts`: the component types, their iterators, & their decoded text.
+- `parts`: the component types, their iterators, their decoded text, & the user info.
 - `serde`: the serde impls, which read every form of a URL by the rules of `parse`.
 
 The `join`, `mutate`, & `params` targets take a URL on the first line & their other input on the

@@ -82,17 +82,28 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
+          components: clippy
           targets: thumbv7em-none-eabihf
       - name: Cache
         uses: Swatinem/rust-cache@v2
         with:
           key: no_std
-      - name: Check
+      - name: Lint
         run: |
-          cargo check --locked --no-default-features --target thumbv7em-none-eabihf
-          cargo check --locked --no-default-features --features serde --target thumbv7em-none-eabihf
+          cargo clippy --locked --no-default-features --target thumbv7em-none-eabihf -- -D warnings
+          cargo clippy --locked --no-default-features --features serde --target thumbv7em-none-eabihf -- -D warnings
+      - name: Test
+        run: |
+          cargo test --locked --no-default-features --lib
+          cargo test --locked --no-default-features --features serde --lib
         env:
           RUSTFLAGS: -D warnings
+      - name: Docs
+        run: |
+          cargo doc --locked --no-default-features --no-deps
+          cargo doc --locked --no-default-features --features serde --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
   fuzz:
     name: Fuzz
     runs-on: ubuntu-latest
@@ -167,11 +178,6 @@ jobs:
     if: always()
     steps:
       - name: Check Results
-        run: |
-          test "${{ needs.fmt.result }}" = "success"
-          test "${{ needs.test.result }}" = "success"
-          test "${{ needs.msrv.result }}" = "success"
-          test "${{ needs.no_std.result }}" = "success"
-          test "${{ needs.fuzz.result }}" = "success"
-          test "${{ needs.minimal_versions.result }}" = "success"
-          test "${{ needs.latest_versions.result }}" = "success"
+        run: jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+        env:
+          NEEDS: ${{ toJSON(needs) }}

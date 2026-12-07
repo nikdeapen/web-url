@@ -135,14 +135,42 @@ mod tests {
     }
 
     #[test]
-    fn owned_string_error() {
-        // The error of an owned string holds the string, but its message never shows it.
-        let value: Value = Value::from("http://user:secret@host/");
-        let error: String = serde_json::from_value::<WebUrl>(value)
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("user info"), "error={}", error);
-        assert!(!error.contains("secret"), "error={}", error);
+    fn error_hides_text() {
+        // The error of an owned string holds the string, but no message ever shows it.
+        let test_cases: &[(&str, &str)] = &[
+            ("http://user:secret@host/", "user info"),
+            ("http://host/p?token=secret x", "invalid query"),
+            ("http://host/secret x", "invalid path"),
+        ];
+        for (url, expected) in test_cases {
+            let value: Value = Value::from(*url);
+            let error: String = serde_json::from_value::<WebUrl>(value)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains(expected),
+                "owned url={} error={}",
+                url,
+                error
+            );
+            assert!(
+                !error.contains("secret"),
+                "owned url={} error={}",
+                url,
+                error
+            );
+
+            let json: String = serde_json::to_string(url).unwrap();
+            let error: String = serde_json::from_str::<WebUrl>(json.as_str())
+                .unwrap_err()
+                .to_string();
+            assert!(
+                !error.contains("secret"),
+                "borrowed url={} error={}",
+                url,
+                error
+            );
+        }
     }
 
     #[test]

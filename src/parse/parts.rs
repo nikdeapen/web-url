@@ -28,7 +28,7 @@ impl Parts {
     ///
     /// - The URL is **not** required to have an explicit path.
     /// - When it does not, `needs_slash` will be set on the returned parts.
-    /// - The caller then inserts the '/' at `slash_index()` when it builds the normalized URL.
+    /// - The normalized URL has the '/' there, which an in-place build inserts at `slash_index()`.
     pub(crate) fn parse(s: &str) -> Result<Self, Error> {
         let pre_path: PrePath = PrePath::parse(s)?;
 
@@ -58,7 +58,9 @@ impl Parts {
     ///
     /// # Errors
     /// - [Error::UrlTooLong] if the normalized URL is longer than [WebUrl::MAX_LEN].
+    #[allow(clippy::absurd_extreme_comparisons)]
     const fn check_len(self, len: usize) -> Result<Self, Error> {
+        // On a 32-bit target the limit is `usize::MAX`, so no length is over it there.
         if self.normalized_len(len) > WebUrl::MAX_LEN {
             Err(UrlTooLong)
         } else {

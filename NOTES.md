@@ -2,7 +2,8 @@
 
 ## Project
 
-- The crate is `no_std` & always needs `alloc`, since nothing in it needs `std`.
+- The crate is `no_std`, since nothing in it needs `std`.
+- The crate always needs `alloc`, since a `WebUrl` owns its string.
 - The `std` & `serde` features turn on the same features of `address`, since it is re-exported.
 - Without `std`, resolving a host through `web_url::address` needs a direct `address` dependency.
 
@@ -31,6 +32,12 @@
 - A host with a trailing dot is rejected, so `example.com.` is not a valid host.
 - The dot is not removed, since `example.com.` & `example.com` are different origins to a browser.
 - Accepting a trailing dot is up to the `address` crate, since the host is its domain type.
+
+## API
+
+- A segment is added as text that is checked, since there is no segment type to validate it before.
+- The component types are made from a `&str`, since they are views of a URL string.
+- Only `WebUrl::parse` takes bytes, since a URL is often read from the bytes of a request.
 
 ## Security
 

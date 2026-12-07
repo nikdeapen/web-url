@@ -6,16 +6,15 @@ use core::str::FromStr;
 /// Splits the `authority` into the host string & the port string.
 ///
 /// - The port string is empty or starts with its ':' char.
+/// - A host that is not bracketed ends at its first ':' char, since a domain has no ':' char.
+/// - So a bad port with a ':' char is still the port, like the `:80:80` of `host:80:80`.
 /// - The host will **not** be validated.
 pub(crate) fn split_authority(authority: &str) -> (&str, &str) {
-    // The chars are found with byte scans, which measured faster than `str::rfind` here.
+    // The chars are found with byte scans, which measured faster than `str::find` here.
     let bytes: &[u8] = authority.as_bytes();
     let host_len: usize = match bracketed_host_len(bytes) {
         Some(host_len) => host_len,
-        None => bytes
-            .iter()
-            .rposition(|c| *c == b':')
-            .unwrap_or(bytes.len()),
+        None => bytes.iter().position(|c| *c == b':').unwrap_or(bytes.len()),
     };
     authority.split_at(host_len)
 }
@@ -68,8 +67,9 @@ mod tests {
             ("host:", ("host", ":")),
             ("host:80", ("host", ":80")),
             ("host:port", ("host", ":port")),
-            // The port is split at the last ':' char.
-            ("a:b:80", ("a:b", ":80")),
+            // A host that is not bracketed ends at its first ':' char.
+            ("a:b:80", ("a", ":b:80")),
+            ("host:80:80", ("host", ":80:80")),
             // The ':' chars of a bracketed host are not port separators.
             ("[::1]", ("[::1]", "")),
             ("[::1]:", ("[::1]", ":")),
@@ -81,7 +81,7 @@ mod tests {
             // A ']' char that is not followed by the port or the end does not end the host.
             ("[host:port", ("[host", ":port")),
             ("[host:port]80", ("[host", ":port]80")),
-            ("[::1]]", ("[:", ":1]]")),
+            ("[::1]]", ("[", "::1]]")),
         ];
         for (authority, expected) in test_cases {
             let result: (&str, &str) = split_authority(authority);

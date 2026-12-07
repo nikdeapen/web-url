@@ -1,6 +1,6 @@
 use core::fmt::{Display, Formatter};
 
-/// An error parsing or decoding a web-based URL or one of its parts.
+/// An error parsing, changing, or decoding a web-based URL or one of its parts.
 ///
 /// # Examples
 /// ```

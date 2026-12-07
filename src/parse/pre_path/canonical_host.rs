@@ -46,6 +46,19 @@ impl CanonicalHost {
     }
 }
 
+impl Write for CanonicalHost {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        let end: usize = self.len + s.len();
+        if end > Self::MAX_LEN {
+            Err(core::fmt::Error)
+        } else {
+            self.buffer[self.len..end].copy_from_slice(s.as_bytes());
+            self.len = end;
+            Ok(())
+        }
+    }
+}
+
 impl CanonicalHost {
     //! Properties
 
@@ -66,19 +79,6 @@ impl CanonicalHost {
 impl Debug for CanonicalHost {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Debug::fmt(self.as_str(), f)
-    }
-}
-
-impl Write for CanonicalHost {
-    fn write_str(&mut self, s: &str) -> core::fmt::Result {
-        let end: usize = self.len + s.len();
-        if end > Self::MAX_LEN {
-            Err(core::fmt::Error)
-        } else {
-            self.buffer[self.len..end].copy_from_slice(s.as_bytes());
-            self.len = end;
-            Ok(())
-        }
     }
 }
 

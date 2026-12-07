@@ -5,6 +5,7 @@ use serde::de::{Error, Unexpected, Visitor};
 /// A serde visitor that reads a part type from a borrowed string with `TryFrom<&str>`.
 ///
 /// - A part borrows from the input, so a string that is not borrowed from it is not read.
+/// - A borrowed byte string that is UTF-8 is read as a string.
 /// - No error shows the text, since a part of a URL can hold a secret like a token.
 #[must_use]
 pub(crate) struct BorrowedStrVisitor<'de, T> {

@@ -17,16 +17,20 @@
 - Added `WebUrl::parse_with_user_info` to split the user info off a URL as a `UserInfo`, with its
   username & password. The `WebUrl` still never holds it. Invalid user info is the new
   `Error::InvalidUserInfo` error.
+- Added `UserInfo`, the user info of a URL:
+    - It has the username & password, both as written & decoded.
+    - It can be made from its text with `new` & `from_parts` & written into a URL with
+      `to_url_string`.
+    - Its `Debug` output never shows the username or password & it has no `Display` output.
 - Added `WebUrl::parse` to parse a URL from bytes. A URL is ASCII, so the bytes are checked as ASCII
   rather than as UTF-8.
-- Added the `serde` feature, which adds the `Serialize` & `Deserialize` impls of `WebUrl` & the
-  component types. Each is written as its string in every format. A component type borrows from the
-  input, so it is only read from a string without escapes. It also turns on the `serde` feature of
-  `address`.
+- Added the `serde` feature, which adds the `Serialize` & `Deserialize` impls of `WebUrl`, `Scheme`,
+  `Path`, `Query`, `QueryParam`, & `Fragment`. It also turns on the `serde` feature of `address`.
+    - Each is written as its string in every format.
+    - The component types borrow from the input, so they are read from a string without escapes.
 - Added `WebUrl::add_segment` & `with_segment` to add a percent-encoded segment to the path.
-- Added `UserInfo::new`, `from_parts`, their `_unchecked` versions, `TryFrom<&str>`, & the
-  `is_valid` checks, so a `UserInfo` can be made from its text.
-- Added `Ord` & `PartialOrd` to `UserInfo`, like the other component types.
+- Added `Fragment::decoded_value` to get the decoded fragment.
+- Made `QueryParam::is_name` & `is_decoded_name` public, so every param with a name can be found.
 - Added `no_std` support. The crate always needs `alloc`, since a `WebUrl` owns its string.
 - Added the `std` feature, which is on by default. It turns on the `std` feature of `address`, so
   the re-exported types keep their `std::net::ToSocketAddrs` impls.
@@ -34,10 +38,12 @@
 ### Other Changes
 
 - Raised the `enc` dependency from 0.21 to 0.22. It is not part of the public API.
-- Fixed the error of a bad port after a bracketed host, so `http://[::1]:80]/` is an `InvalidPort`
-  error rather than `InvalidHost`.
+- Fixed the error of a bad port, so `http://host:80:80/` & `http://[::1]:80]/` are `InvalidPort`
+  errors rather than `InvalidHost`.
+- Fixed the `Debug` output of a `ValueError<String>`, which showed the user info of a URL with a tab
+  or a newline among the slashes after its scheme, like `http:/\t/user:pass@host/`.
 - Made `WebUrl::host` `const`.
-- Added examples to the docs of `WebUrl`, `UserInfo`, the component types, & the error types.
+- Added examples to the docs of `WebUrl`, the component types, & the error types.
 - Changed the `Debug` output of `PathSegments`, `DecodedPathSegments`, & `QueryParams` to show the
   separator as a char.
 

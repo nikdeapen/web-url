@@ -6,6 +6,7 @@ use core::fmt::{Debug, Display, Formatter};
 ///
 /// - The `query` string will not be empty and will always start with a '?'.
 /// - The `query` value (after the '?') may be empty.
+/// - A query made with `new` is not normalized, so its octets may have lowercase hex digits.
 ///
 /// # Examples
 /// ```
