@@ -42,5 +42,5 @@
 - `WebUrl::parse_with_user_info` splits the user info off, so the URL that is left never holds it.
 - A `UserInfo` has no `Display` impl & its `Debug` output never shows its username or password.
 - The username is hidden too, since some services put a token there.
-- A serde error only shows the message of the `Error`, so it never shows the URL.
+- A serde error never shows the text it read, since a URL or a part of one can hold a secret.
 - Decoded text can have any char, like a '/' or a NUL, so it is not safe to use as a file name.

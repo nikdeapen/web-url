@@ -1,6 +1,6 @@
 use crate::Error::InvalidPathSegment;
 use crate::web_url::Part;
-use crate::{Error, WebUrl, percent_encoded_len, push_percent_encoded};
+use crate::{Error, ValueError, WebUrl, percent_encoded_len, push_percent_encoded};
 
 impl WebUrl {
     //! Decoded Path Segment Mutation
@@ -46,20 +46,22 @@ impl WebUrl {
     /// # Errors
     /// - [Error::InvalidPathSegment] if the `segment` is `.` or `..`.
     ///
-    /// The URL is dropped on an error, since it was taken by value.
+    /// The error holds the URL, which is unchanged.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`.
-    pub fn with_decoded_segment(mut self, segment: &str) -> Result<Self, Error> {
-        self.add_decoded_segment(segment)?;
-        Ok(self)
+    pub fn with_decoded_segment(mut self, segment: &str) -> Result<Self, ValueError<Self>> {
+        match self.add_decoded_segment(segment) {
+            Ok(()) => Ok(self),
+            Err(error) => Err(ValueError::new(self, error)),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::Error::InvalidPathSegment;
-    use crate::{Error, WebUrl};
+    use crate::{Error, ValueError, WebUrl};
     use std::borrow::Cow;
     use std::str::FromStr;
 
@@ -149,7 +151,9 @@ mod tests {
             "https://example.com/files/my%20docs/a%2Fb.txt?v=1"
         );
 
-        let url: Result<WebUrl, Error> = url.with_decoded_segment("..");
-        assert_eq!(url.map(|url| url.to_string()), Err(InvalidPathSegment));
+        // The error holds the unchanged URL.
+        let error: ValueError<WebUrl> = url.clone().with_decoded_segment("..").unwrap_err();
+        assert_eq!(error.error(), InvalidPathSegment);
+        assert_eq!(error.into_value(), url);
     }
 }

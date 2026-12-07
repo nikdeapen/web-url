@@ -9,6 +9,8 @@
     - `ValueError` is generic over the value it keeps, like the `ValueError` of `address`.
     - `InvalidUrlError::url` & `into_url` are now `ValueError::value` & `into_value`.
     - The `Debug` output is `ValueError { value: .., error: .. }` & still has no user info.
+- Changed `WebUrl::with_decoded_segment` to return a `ValueError<WebUrl>`, so the URL is not
+  dropped on an error.
 
 ### Added
 
@@ -17,8 +19,14 @@
   `Error::InvalidUserInfo` error.
 - Added `WebUrl::parse` to parse a URL from bytes. A URL is ASCII, so the bytes are checked as ASCII
   rather than as UTF-8.
-- Added the `serde` feature, which adds the `Serialize` & `Deserialize` impls of `WebUrl`. A URL is
-  written as its string in every format. It also turns on the `serde` feature of `address`.
+- Added the `serde` feature, which adds the `Serialize` & `Deserialize` impls of `WebUrl` & the
+  component types. Each is written as its string in every format. A component type borrows from the
+  input, so it is only read from a string without escapes. It also turns on the `serde` feature of
+  `address`.
+- Added `WebUrl::add_segment` & `with_segment` to add a percent-encoded segment to the path.
+- Added `UserInfo::new`, `from_parts`, their `_unchecked` versions, `TryFrom<&str>`, & the
+  `is_valid` checks, so a `UserInfo` can be made from its text.
+- Added `Ord` & `PartialOrd` to `UserInfo`, like the other component types.
 - Added `no_std` support. The crate always needs `alloc`, since a `WebUrl` owns its string.
 - Added the `std` feature, which is on by default. It turns on the `std` feature of `address`, so
   the re-exported types keep their `std::net::ToSocketAddrs` impls.
@@ -29,6 +37,7 @@
 - Fixed the error of a bad port after a bracketed host, so `http://[::1]:80]/` is an `InvalidPort`
   error rather than `InvalidHost`.
 - Made `WebUrl::host` `const`.
+- Added examples to the docs of `WebUrl`, `UserInfo`, the component types, & the error types.
 - Changed the `Debug` output of `PathSegments`, `DecodedPathSegments`, & `QueryParams` to show the
   separator as a char.
 

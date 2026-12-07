@@ -1,14 +1,14 @@
-use crate::Error;
+use crate::{Error, WebUrl};
 use alloc::borrow::Cow;
 use alloc::string::String;
 use core::fmt::{Debug, Display, Formatter};
 use core::ops::Range;
 
-/// An error parsing a web-based URL that preserves the owned `value`.
+/// An error parsing or changing a web-based URL that preserves the owned `value`.
 ///
-/// - The `value` is the URL string that failed to parse, so the caller can recover it.
-/// - The debug output has the URL without its user info, which often holds credentials.
-/// - The `value` & `into_value` fns still have the whole URL.
+/// - The `value` is the URL string that failed to parse, or the [WebUrl] that failed to change.
+/// - The debug output of a URL string has no user info, which often holds credentials.
+/// - The `value` & `into_value` fns still have the whole URL string.
 ///
 /// # Examples
 /// ```
@@ -37,7 +37,7 @@ impl<T> ValueError<T> {
 impl<T> ValueError<T> {
     //! Properties
 
-    /// Gets the value that failed to parse.
+    /// Gets the value that failed to parse or change.
     #[must_use]
     pub const fn value(&self) -> &T {
         &self.value
@@ -121,6 +121,16 @@ impl Debug for ValueError<String> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("ValueError")
             .field("value", &self.redacted_value())
+            .field("error", &self.error)
+            .finish()
+    }
+}
+
+/// A [WebUrl] never holds user info, so its debug output is whole.
+impl Debug for ValueError<WebUrl> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ValueError")
+            .field("value", &self.value)
             .field("error", &self.error)
             .finish()
     }

@@ -11,6 +11,17 @@ use core::iter::once;
 /// - The `name` never has a '=' or '&' char & the `value` never has a '&' char.
 /// - Those chars are written as their octets instead, like `%3D` & `%26`.
 ///
+/// # Examples
+/// ```
+/// use web_url::QueryParam;
+///
+/// let param: QueryParam = QueryParam::new("q=a+%26+b").unwrap();
+/// assert_eq!(param.name(), "q");
+/// assert_eq!(param.value(), Some("a+%26+b"));
+/// assert_eq!(param.decoded_value().unwrap().as_deref(), Some("a & b"));
+/// assert_eq!(QueryParam::new("flag").unwrap().value(), None);
+/// ```
+///
 /// # WHATWG
 /// The `name=value` convention comes from `application/x-www-form-urlencoded`, not RFC 3986.
 /// <https://url.spec.whatwg.org/#application/x-www-form-urlencoded>

@@ -7,6 +7,16 @@ use core::fmt::{Debug, Display, Formatter};
 /// - The `scheme` will not be empty.
 /// - The `scheme` will be lowercase.
 ///
+/// # Examples
+/// ```
+/// use web_url::Scheme;
+///
+/// let scheme: Scheme = Scheme::new("wss").unwrap();
+/// assert_eq!(scheme.default_port(), Some(443));
+/// assert_eq!(Scheme::HTTP.default_port(), Some(80));
+/// assert!(Scheme::new("WSS").is_err());
+/// ```
+///
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.1>
 #[must_use]
@@ -35,6 +45,8 @@ impl<'a> Scheme<'a> {
     }
 
     /// Checks if the `scheme` is valid, ignoring case.
+    ///
+    /// A URL accepts a scheme in any case & makes it lowercase, so this is the check of a URL.
     #[must_use]
     pub const fn is_valid_ignore_case(scheme: &str) -> bool {
         Self::is_valid_optionally_ignore_case(scheme, true)

@@ -15,6 +15,22 @@ use core::ops::Range;
 /// - The URL will never have user info, like the `user:pass@` of `https://user:pass@host/`.
 /// - The user info can be split off with [WebUrl::parse_with_user_info].
 ///
+/// # Examples
+/// ```
+/// use std::str::FromStr;
+/// use web_url::{Scheme, WebUrl};
+///
+/// let url: WebUrl = WebUrl::from_str("HTTPS://Example.com:443/a/./b?q=1#f").unwrap();
+/// assert_eq!(url.as_str(), "https://example.com:443/a/b?q=1#f");
+/// assert_eq!(url.scheme(), Scheme::HTTPS);
+/// assert_eq!(url.host_str(), "example.com");
+/// assert_eq!(url.port(), Some(443));
+/// assert_eq!(url.path().as_str(), "/a/b");
+///
+/// let url: WebUrl = url.without_default_port().with_fragment(None);
+/// assert_eq!(url.as_str(), "https://example.com/a/b?q=1");
+/// ```
+///
 /// # Note
 /// - Equality, ordering, hashing, & `Borrow<str>` all use the normalized URL string.
 /// - So a URL parsed from `http://host` is found in a set with the `str` key `http://host/`.

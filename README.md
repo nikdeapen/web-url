@@ -42,8 +42,10 @@ assert_eq!(url.as_str(), "https://example.com/?page=2");
 The dependencies are the [`address`](https://crates.io/crates/address) &
 [`enc`](https://crates.io/crates/enc) crates. The following optional feature adds a dependency:
 
-- `serde`: Adds the `Serialize` & `Deserialize` impls of `WebUrl`, which is written as its string in
-  every format & normalized when it is read. It turns on the `serde` feature of `address` too.
+- `serde`: Adds the `Serialize` & `Deserialize` impls of `WebUrl` & the component types. Each is
+  written as its string in every format. It turns on the `serde` feature of `address` too.
+    - A `WebUrl` is normalized when it is read.
+    - A component type borrows from the input, so it is only read from a string without escapes.
 
 The crate is `no_std` & always needs `alloc`, since a `WebUrl` owns its string. The following
 feature selects what it builds on:
@@ -109,6 +111,8 @@ assert_eq!(user_info.to_url_string(&url), "https://user:p%40ss@example.com/");
   username as `%3A`, since the username ends at the first ':'.
 - The `Debug` output of a `UserInfo` never shows its username or password & it has no `Display`
   output, since some services put a token in the username.
+- A `UserInfo` can also be made from its percent-encoded text with `UserInfo::new` or
+  `UserInfo::from_parts`, to write it into a URL with `to_url_string`.
 
 ## Normalization
 
@@ -241,11 +245,17 @@ URLs can be mutated in place & every mutation keeps the URL normalized:
   `replace_params` replaces every parameter with a name with a single parameter.
 - A parameter name is matched as it appears in the URL, without decoding it. The hex digits of a
   percent-encoded octet match in either letter case, so the name `%2f` matches `%2F`.
+- `add_segment` adds a percent-encoded segment to the end of the path. It is normalized like a
+  segment of a parsed path. A '/' or '?' char or a dot-segment is an `Error::InvalidPathSegment`
+  error.
 
 The `with_scheme`, `with_host`, `with_port`, `without_default_port`, `with_path`, `with_query`,
 `with_fragment`, `with_param`, `without_params`, & `with_replaced_params` variants chain on owned
 URLs. The decoded mutations chain with `with_decoded_segment`, `with_decoded_param`,
 `without_decoded_params`, & `with_replaced_decoded_params`.
+
+The `with_segment` & `with_decoded_segment` variants can fail, so they return a `ValueError` that
+holds the unchanged URL.
 
 ## Reference Resolution
 
