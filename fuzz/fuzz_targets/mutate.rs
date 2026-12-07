@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::str::FromStr;
 use web_url::Error::InvalidPathSegment;
 use web_url::address::{HostRef, IPAddress};
-use web_url::{Error, Fragment, Path, Query, Scheme, WebUrl};
+use web_url::{Error, Fragment, Path, Query, Scheme, UserInfo, WebUrl};
 
 /// The parts of a normalized URL, in URL order.
 ///
@@ -26,6 +26,7 @@ fuzz_target!(|data: &[u8]| {
             check_decoded_segment(&url, text);
             check_query(&url, text);
             check_fragment(&url, text);
+            check_decoded_user_info(&url, text);
         }
     }
 });
@@ -200,5 +201,24 @@ fn check_fragment(url: &WebUrl, text: &str) {
         let mutated: WebUrl = url.clone().with_fragment(None);
         check(url, 5, "", &mutated);
         assert_eq!(mutated.fragment(), None);
+    }
+}
+
+/// Checks the URL string with the `text` as the decoded username & password.
+///
+/// The string reads back as the same URL, with user info that decodes to the `text`.
+fn check_decoded_user_info(url: &WebUrl, text: &str) {
+    for password in [None, Some(text)] {
+        let written: String = url.to_string_with_decoded_user_info(text, password);
+        let (parsed, user_info): (WebUrl, Option<UserInfo>) =
+            WebUrl::parse_with_user_info(written.as_bytes()).unwrap();
+        assert_eq!(parsed, *url);
+
+        let user_info: UserInfo = user_info.unwrap();
+        assert_eq!(user_info.decoded_username(), Ok(Cow::Borrowed(text)));
+        assert_eq!(
+            user_info.decoded_password(),
+            Ok(password.map(Cow::Borrowed))
+        );
     }
 }

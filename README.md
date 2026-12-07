@@ -114,6 +114,8 @@ assert_eq!(user_info.to_url_string(&url), "https://user:p%40ss@example.com/");
   output, since some services put a token in the username.
 - A `UserInfo` can also be made from its percent-encoded text with `UserInfo::new` or
   `UserInfo::from_parts`, to write it into a URL with `to_url_string`.
+- `WebUrl::to_string_with_decoded_user_info` writes a URL with a plain username & password, which
+  are percent-encoded like a decoded param, so a ':' or '@' char in them is safe.
 
 ## Normalization
 

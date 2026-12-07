@@ -13,6 +13,7 @@ mod write_param;
 mod compare;
 mod decoded_param;
 mod decoded_segment;
+mod decoded_user_info;
 mod display;
 mod fragment;
 mod host;
