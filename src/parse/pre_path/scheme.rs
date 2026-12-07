@@ -1,10 +1,10 @@
-use crate::ParseError::InvalidScheme;
-use crate::{ParseError, Scheme};
+use crate::Error::InvalidScheme;
+use crate::{Error, Scheme};
 
 /// Parses the scheme length from the prefix of `s`.
 ///
 /// The scheme will be valid but may have uppercase chars. The returned rest starts after the `://`.
-pub(crate) fn parse_scheme_len(s: &str) -> Result<(usize, &str), ParseError> {
+pub(crate) fn parse_scheme_len(s: &str) -> Result<(usize, &str), Error> {
     let colon: usize = s
         .as_bytes()
         .iter()
@@ -19,11 +19,11 @@ pub(crate) fn parse_scheme_len(s: &str) -> Result<(usize, &str), ParseError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::InvalidScheme;
+    use crate::Error;
+    use crate::Error::InvalidScheme;
     use crate::parse::parse_scheme_len;
 
-    type TestCase<'a> = (&'a str, Result<(usize, &'a str), ParseError>);
+    type TestCase<'a> = (&'a str, Result<(usize, &'a str), Error>);
 
     #[test]
     fn scheme_len() {
@@ -39,7 +39,7 @@ mod tests {
             ("s://rest", Ok((1, "rest"))),
         ];
         for (s, expected) in test_cases {
-            let result: Result<(usize, &str), ParseError> = parse_scheme_len(s);
+            let result: Result<(usize, &str), Error> = parse_scheme_len(s);
             assert_eq!(result, *expected, "s={}", s);
         }
     }

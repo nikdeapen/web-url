@@ -4,7 +4,7 @@ use libfuzzer_sys::fuzz_target;
 use std::borrow::Cow;
 use std::str::FromStr;
 use std::string::FromUtf8Error;
-use web_url::{ParseError, QueryParam, WebUrl};
+use web_url::{Error, QueryParam, WebUrl};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(text) = std::str::from_utf8(data) {
@@ -41,7 +41,7 @@ fn params_of(url: &WebUrl) -> Vec<&str> {
 /// Parses the `url` with the `params` as its query, which is absent if there are no params.
 ///
 /// The parser is the oracle, so a mutation must normalize the text of a param as the parser does.
-fn with_params(url: &WebUrl, params: &[&str]) -> Result<WebUrl, ParseError> {
+fn with_params(url: &WebUrl, params: &[&str]) -> Result<WebUrl, Error> {
     let fragment: &str = url.fragment().map_or("", |fragment| fragment.as_str());
     let query: &str = url.query().map_or("", |query| query.as_str());
     let query_start: usize = url.len() - fragment.len() - query.len();

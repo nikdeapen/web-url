@@ -1,7 +1,7 @@
 //! Tests the resolution of every combination of a set of reference pieces.
 
 use std::str::FromStr;
-use web_url::{ParseError, WebUrl};
+use web_url::{Error, WebUrl};
 
 const BASES: &[&str] = &[
     "http://a/b/c/d;p?q",
@@ -172,9 +172,9 @@ fn join() {
         for index in 0..reference_count() {
             let reference: String = reference_at(index);
             let target: String = resolve(&base, reference.as_str());
-            let expected: Result<WebUrl, ParseError> = WebUrl::from_str(target.as_str());
+            let expected: Result<WebUrl, Error> = WebUrl::from_str(target.as_str());
 
-            let result: Result<WebUrl, ParseError> = base.join(reference.as_str());
+            let result: Result<WebUrl, Error> = base.join(reference.as_str());
             assert_eq!(result, expected, "base={} reference={}", base, reference);
         }
     }
@@ -188,7 +188,7 @@ fn join_normalized() {
             let reference: String = reference_at(index);
             if let Ok(url) = base.join(reference.as_str()) {
                 // A resolved URL is normalized, so it is parsed without a change.
-                let parsed: Result<WebUrl, ParseError> = WebUrl::from_str(url.as_str());
+                let parsed: Result<WebUrl, Error> = WebUrl::from_str(url.as_str());
                 assert_eq!(
                     parsed.as_ref().map(WebUrl::as_str),
                     Ok(url.as_str()),
@@ -198,7 +198,7 @@ fn join_normalized() {
                 );
 
                 // A URL is a reference to itself, whatever the base URL is.
-                let joined: Result<WebUrl, ParseError> = base.join(url.as_str());
+                let joined: Result<WebUrl, Error> = base.join(url.as_str());
                 assert_eq!(joined, Ok(url), "base={} reference={}", base, reference);
             }
         }

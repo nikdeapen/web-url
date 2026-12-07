@@ -1,5 +1,5 @@
-use crate::ParseError;
-use crate::ParseError::UserInfoNotSupported;
+use crate::Error;
+use crate::Error::UserInfoNotSupported;
 use crate::parse::is_authority_end;
 use core::ops::Range;
 
@@ -14,7 +14,7 @@ use core::ops::Range;
 /// # RFC 3986
 /// The authority is `[ userinfo "@" ] host [ ":" port ]`.
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1>
-pub(crate) fn check_no_user_info(authority: &str) -> Result<(), ParseError> {
+pub(crate) fn check_no_user_info(authority: &str) -> Result<(), Error> {
     if authority.as_bytes().contains(&b'@') {
         Err(UserInfoNotSupported)
     } else {
@@ -45,14 +45,14 @@ pub(crate) fn user_info_range(url: &[u8]) -> Option<Range<usize>> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::UserInfoNotSupported;
+    use crate::Error;
+    use crate::Error::UserInfoNotSupported;
     use crate::parse::{check_no_user_info, user_info_range};
     use core::ops::Range;
 
     #[test]
     fn no_user_info() {
-        let test_cases: &[(&str, Result<(), ParseError>)] = &[
+        let test_cases: &[(&str, Result<(), Error>)] = &[
             // No user info.
             ("", Ok(())),
             ("host", Ok(())),
@@ -75,7 +75,7 @@ mod tests {
             ("user@", Err(UserInfoNotSupported)),
         ];
         for (authority, expected) in test_cases {
-            let result: Result<(), ParseError> = check_no_user_info(authority);
+            let result: Result<(), Error> = check_no_user_info(authority);
             assert_eq!(result, *expected, "authority={}", authority);
         }
     }

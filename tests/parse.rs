@@ -1,16 +1,16 @@
 //! Tests the parsing of every combination of a set of URL pieces.
 
 use std::str::FromStr;
-use web_url::ParseError::{
+use web_url::Error::{
     InvalidFragment, InvalidHost, InvalidPath, InvalidPort, InvalidQuery, InvalidScheme,
     UserInfoNotSupported,
 };
-use web_url::{InvalidUrlError, ParseError, WebUrl};
+use web_url::{Error, ValueError, WebUrl};
 
 /// A piece of a URL & the result of parsing a URL that has it.
 ///
 /// The result is the normalized piece, or the error of a piece that is not valid.
-type Piece = (&'static str, Result<&'static str, ParseError>);
+type Piece = (&'static str, Result<&'static str, Error>);
 
 /// The parts of a normalized URL, in URL order.
 type Parts = [&'static str; 6];
@@ -106,9 +106,9 @@ fn url_count() -> usize {
 ///
 /// - The result is the parts of the normalized URL, which are the normalized pieces.
 /// - The error is the one of the first piece that is not valid, since a URL is parsed in order.
-fn url_at(mut index: usize) -> (String, Result<Parts, ParseError>) {
+fn url_at(mut index: usize) -> (String, Result<Parts, Error>) {
     let mut url: String = String::default();
-    let mut expected: Result<Parts, ParseError> = Ok(Parts::default());
+    let mut expected: Result<Parts, Error> = Ok(Parts::default());
     for (part, pieces) in PIECES.iter().enumerate() {
         let (piece, normalized) = pieces[index % pieces.len()];
         index /= pieces.len();
@@ -139,9 +139,9 @@ fn parts_of(url: &WebUrl) -> [String; 6] {
 fn parse() {
     for index in 0..url_count() {
         let (input, expected) = url_at(index);
-        let expected: Result<String, ParseError> = expected.map(|parts| parts.concat());
+        let expected: Result<String, Error> = expected.map(|parts| parts.concat());
 
-        let result: Result<WebUrl, ParseError> = WebUrl::from_str(input.as_str());
+        let result: Result<WebUrl, Error> = WebUrl::from_str(input.as_str());
         assert_eq!(
             result.map(String::from),
             expected,
@@ -149,7 +149,7 @@ fn parse() {
             input
         );
 
-        let result: Result<WebUrl, ParseError> = WebUrl::try_from(input.as_str());
+        let result: Result<WebUrl, Error> = WebUrl::try_from(input.as_str());
         assert_eq!(
             result.map(String::from),
             expected,
@@ -157,7 +157,7 @@ fn parse() {
             input
         );
 
-        let result: Result<WebUrl, ParseError> = WebUrl::parse(input.as_bytes());
+        let result: Result<WebUrl, Error> = WebUrl::parse(input.as_bytes());
         assert_eq!(result.map(String::from), expected, "parse input={}", input);
     }
 }
@@ -168,16 +168,15 @@ fn parse_with_user_info() {
         let (input, expected) = url_at(index);
 
         // The `user@` of the host piece is split off & the URL that is left is parsed as usual.
-        let expected: Result<(String, Option<&str>), ParseError> =
-            match input.split_once("://user@") {
-                Some((scheme, rest)) => {
-                    let url: String = format!("{}://{}", scheme, rest);
-                    WebUrl::from_str(url.as_str()).map(|url| (String::from(url), Some("user")))
-                }
-                None => expected.map(|parts| (parts.concat(), None)),
-            };
+        let expected: Result<(String, Option<&str>), Error> = match input.split_once("://user@") {
+            Some((scheme, rest)) => {
+                let url: String = format!("{}://{}", scheme, rest);
+                WebUrl::from_str(url.as_str()).map(|url| (String::from(url), Some("user")))
+            }
+            None => expected.map(|parts| (parts.concat(), None)),
+        };
 
-        let result: Result<(String, Option<&str>), ParseError> =
+        let result: Result<(String, Option<&str>), Error> =
             WebUrl::parse_with_user_info(input.as_bytes()).map(|(url, user_info)| {
                 assert!(user_info.is_none_or(|user_info| user_info.password().is_none()));
                 (
@@ -193,15 +192,15 @@ fn parse_with_user_info() {
 fn parse_string() {
     for index in 0..url_count() {
         let (input, expected) = url_at(index);
-        let expected: Result<String, (ParseError, &str)> = expected
+        let expected: Result<String, (Error, &str)> = expected
             .map(|parts| parts.concat())
             .map_err(|error| (error, input.as_str()));
 
         // The string is rewritten in place when it can be & is returned as it was on an error.
-        let result: Result<WebUrl, InvalidUrlError> = WebUrl::try_from(input.clone());
-        let result: Result<String, (ParseError, &str)> = match result.as_ref() {
+        let result: Result<WebUrl, ValueError<String>> = WebUrl::try_from(input.clone());
+        let result: Result<String, (Error, &str)> = match result.as_ref() {
             Ok(url) => Ok(String::from(url.as_str())),
-            Err(error) => Err((error.error(), error.url())),
+            Err(error) => Err((error.error(), error.value().as_str())),
         };
         assert_eq!(result, expected, "input={}", input);
     }

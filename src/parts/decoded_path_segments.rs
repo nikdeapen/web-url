@@ -1,4 +1,4 @@
-use crate::{ParseError, Path, PathSegments, percent_decode};
+use crate::{Error, Path, PathSegments, percent_decode};
 use alloc::borrow::Cow;
 use core::iter::FusedIterator;
 
@@ -16,7 +16,7 @@ impl<'a> Path<'a> {
 /// An iterator over the decoded segments of a path.
 ///
 /// - A segment is borrowed when it has no percent-encoded octet.
-/// - A segment that does not decode to valid UTF-8 is a [ParseError::InvalidUtf8] error.
+/// - A segment that does not decode to valid UTF-8 is an [Error::InvalidUtf8] error.
 /// - An encoded '/' char stays in its segment, so a decoded segment may have a '/' char.
 /// - A '+' char is not a space, since a path is not form-encoded.
 /// - A path made with `new` may have dot-segments, so a decoded segment may be `.` or `..`.
@@ -27,7 +27,7 @@ pub struct DecodedPathSegments<'a> {
 }
 
 impl<'a> Iterator for DecodedPathSegments<'a> {
-    type Item = Result<Cow<'a, str>, ParseError>;
+    type Item = Result<Cow<'a, str>, Error>;
 
     #[inline]
     fn next(&mut self) -> Option<Self::Item> {
@@ -50,11 +50,11 @@ impl<'a> FusedIterator for DecodedPathSegments<'a> {}
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError::InvalidUtf8;
-    use crate::{ParseError, Path};
+    use crate::Error::InvalidUtf8;
+    use crate::{Error, Path};
     use std::borrow::Cow;
 
-    type Segment<'a> = Result<&'a str, ParseError>;
+    type Segment<'a> = Result<&'a str, Error>;
 
     #[test]
     fn decoded_segments() {
@@ -72,14 +72,14 @@ mod tests {
         ];
         for (path, expected) in test_cases {
             let path: Path = Path::new(path).unwrap();
-            let decoded: Vec<Result<Cow<str>, ParseError>> = path.decoded_segments().collect();
+            let decoded: Vec<Result<Cow<str>, Error>> = path.decoded_segments().collect();
             let result: Vec<Segment> = decoded
                 .iter()
                 .map(|s| s.as_deref().map_err(|e| *e))
                 .collect();
             assert_eq!(result.as_slice(), *expected, "path={}", path);
 
-            let mut reversed: Vec<Result<Cow<str>, ParseError>> =
+            let mut reversed: Vec<Result<Cow<str>, Error>> =
                 path.decoded_segments().rev().collect();
             reversed.reverse();
             assert_eq!(reversed, decoded, "path={}", path);

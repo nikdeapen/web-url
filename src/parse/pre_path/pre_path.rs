@@ -1,4 +1,4 @@
-use crate::ParseError;
+use crate::Error;
 use crate::parse::{
     CanonicalHost, CanonicalPort, check_no_user_info, is_authority_end, parse_host, parse_port,
     parse_scheme_len, port_decimal_len, split_authority,
@@ -31,7 +31,7 @@ impl PrePath {
     /// Parses the pre-path portion of the URL `s`.
     ///
     /// The scheme & host will be validated but may be uppercase.
-    pub(crate) fn parse(s: &str) -> Result<Self, ParseError> {
+    pub(crate) fn parse(s: &str) -> Result<Self, Error> {
         let (scheme_len, after_scheme) = parse_scheme_len(s)?;
         let authority: &str = Self::authority(after_scheme);
 
@@ -160,14 +160,14 @@ impl PrePath {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::{InvalidHost, InvalidScheme, UserInfoNotSupported};
+    use crate::Error;
+    use crate::Error::{InvalidHost, InvalidScheme, UserInfoNotSupported};
     use crate::parse::{CanonicalHost, PrePath};
     use address::{IPv4Address, IPv6Address};
 
     #[test]
     fn pre_path() {
-        let test_cases: &[(&str, Result<PrePath, ParseError>)] = &[
+        let test_cases: &[(&str, Result<PrePath, Error>)] = &[
             ("scheme:/", Err(InvalidScheme)),
             ("!://", Err(InvalidScheme)),
             ("scheme://", Err(InvalidHost)),
@@ -325,7 +325,7 @@ mod tests {
             ),
         ];
         for (input, expected) in test_cases {
-            let result: Result<PrePath, ParseError> = PrePath::parse(input);
+            let result: Result<PrePath, Error> = PrePath::parse(input);
             assert_eq!(result, *expected, "input={}", input);
         }
     }

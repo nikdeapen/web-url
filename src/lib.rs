@@ -7,13 +7,15 @@ extern crate alloc;
 
 pub use address;
 
-pub use parse::*;
+pub use error::*;
 pub use parts::*;
 pub use web_url::*;
 
-mod parse;
+mod error;
 mod parts;
 mod web_url;
+
+mod parse;
 
 #[cfg(feature = "serde")]
 mod serde;

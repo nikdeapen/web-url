@@ -1,9 +1,9 @@
-use crate::{ParseError, Query};
+use crate::{Error, Query};
 
 /// Parses the optional query from the prefix of `s`.
 ///
 /// The query is `None` when `s` does not start with a '?'.
-pub(crate) fn parse_query(s: &str) -> Result<(Option<Query<'_>>, &str), ParseError> {
+pub(crate) fn parse_query(s: &str) -> Result<(Option<Query<'_>>, &str), Error> {
     if !s.starts_with('?') {
         return Ok((None, s));
     }
@@ -19,9 +19,9 @@ pub(crate) fn parse_query(s: &str) -> Result<(Option<Query<'_>>, &str), ParseErr
 #[cfg(test)]
 mod tests {
     use crate::parse::parse_query;
-    use crate::{ParseError, Query};
+    use crate::{Error, Query};
 
-    type TestCase<'a> = (&'a str, Result<(Option<Query<'a>>, &'a str), ParseError>);
+    type TestCase<'a> = (&'a str, Result<(Option<Query<'a>>, &'a str), Error>);
 
     #[test]
     fn query() {
@@ -44,7 +44,7 @@ mod tests {
             ),
         ];
         for (s, expected) in test_cases {
-            let result: Result<(Option<Query>, &str), ParseError> = parse_query(s);
+            let result: Result<(Option<Query>, &str), Error> = parse_query(s);
             assert_eq!(result, *expected, "s={}", s);
         }
     }

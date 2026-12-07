@@ -5,12 +5,16 @@
 ### Breaking Changes: API
 
 - Raised the `address` dependency from 0.28 to 0.29. Its types are part of the public API.
+- Renamed `ParseError` to `Error` & `InvalidUrlError` to `ValueError<String>`, to match `address`:
+    - `ValueError` is generic over the value it keeps, like the `ValueError` of `address`.
+    - `InvalidUrlError::url` & `into_url` are now `ValueError::value` & `into_value`.
+    - The `Debug` output is `ValueError { value: .., error: .. }` & still has no user info.
 
 ### Added
 
 - Added `WebUrl::parse_with_user_info` to split the user info off a URL as a `UserInfo`, with its
   username & password. The `WebUrl` still never holds it. Invalid user info is the new
-  `ParseError::InvalidUserInfo` error.
+  `Error::InvalidUserInfo` error.
 - Added `WebUrl::parse` to parse a URL from bytes. A URL is ASCII, so the bytes are checked as ASCII
   rather than as UTF-8.
 - Added the `serde` feature, which adds the `Serialize` & `Deserialize` impls of `WebUrl`. A URL is

@@ -3,10 +3,10 @@
 use libfuzzer_sys::fuzz_target;
 use std::borrow::Cow;
 use std::fmt::Debug;
-use web_url::ParseError::{
+use web_url::Error::{
     InvalidFragment, InvalidPath, InvalidQuery, InvalidQueryParam, InvalidScheme, InvalidUtf8,
 };
-use web_url::{Fragment, ParseError, Path, Query, QueryParam, Scheme};
+use web_url::{Error, Fragment, Path, Query, QueryParam, Scheme};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(text) = std::str::from_utf8(data) {
@@ -40,8 +40,8 @@ fn is_valid(text: &str) -> bool {
 /// A '+' char is a space if the text is `form` encoded.
 ///
 /// # Errors
-/// - [ParseError::InvalidUtf8] if the decoded text is not valid UTF-8.
-fn decode(text: &str, form: bool) -> Result<Cow<'static, str>, ParseError> {
+/// - [Error::InvalidUtf8] if the decoded text is not valid UTF-8.
+fn decode(text: &str, form: bool) -> Result<Cow<'static, str>, Error> {
     let mut decoded: Vec<u8> = Vec::default();
     let mut rest: &str = text;
     while let Some(c) = rest.bytes().next() {
@@ -83,8 +83,8 @@ fn check_scheme(text: &str) {
     assert_eq!(Scheme::is_valid_ignore_case(text), valid);
     assert_eq!(Scheme::is_valid(text), valid && lowercase);
 
-    let scheme: Result<Scheme, ParseError> = Scheme::new(text);
-    let expected: Result<&str, ParseError> = if valid && lowercase {
+    let scheme: Result<Scheme, Error> = Scheme::new(text);
+    let expected: Result<&str, Error> = if valid && lowercase {
         Ok(text)
     } else {
         Err(InvalidScheme)
@@ -102,8 +102,8 @@ fn check_path(text: &str) {
     let valid: bool = text.starts_with('/') && !text.contains('?') && is_valid(text);
     assert_eq!(Path::is_valid(text), valid);
 
-    let path: Result<Path, ParseError> = Path::new(text);
-    let expected: Result<&str, ParseError> = if valid { Ok(text) } else { Err(InvalidPath) };
+    let path: Result<Path, Error> = Path::new(text);
+    let expected: Result<&str, Error> = if valid { Ok(text) } else { Err(InvalidPath) };
     assert_eq!(path.map(Path::as_str), expected);
     assert_eq!(Path::try_from(text), path);
 
@@ -122,7 +122,7 @@ fn check_segments(path: Path) {
     check_iter(path.segments(), segments.as_slice());
     check_iter(path.into_iter(), segments.as_slice());
 
-    let decoded: Vec<Result<Cow<str>, ParseError>> = segments
+    let decoded: Vec<Result<Cow<str>, Error>> = segments
         .iter()
         .map(|segment| decode(segment, false))
         .collect();
@@ -134,8 +134,8 @@ fn check_query(text: &str) {
     let valid: bool = text.starts_with('?') && is_valid(text);
     assert_eq!(Query::is_valid(text), valid);
 
-    let query: Result<Query, ParseError> = Query::new(text);
-    let expected: Result<&str, ParseError> = if valid { Ok(text) } else { Err(InvalidQuery) };
+    let query: Result<Query, Error> = Query::new(text);
+    let expected: Result<&str, Error> = if valid { Ok(text) } else { Err(InvalidQuery) };
     assert_eq!(query.map(Query::as_str), expected);
     assert_eq!(Query::try_from(text), query);
 
@@ -160,8 +160,8 @@ fn check_fragment(text: &str) {
     let valid: bool = text.starts_with('#') && is_valid(&text[1..]);
     assert_eq!(Fragment::is_valid(text), valid);
 
-    let fragment: Result<Fragment, ParseError> = Fragment::new(text);
-    let expected: Result<&str, ParseError> = if valid {
+    let fragment: Result<Fragment, Error> = Fragment::new(text);
+    let expected: Result<&str, Error> = if valid {
         Ok(text)
     } else {
         Err(InvalidFragment)
@@ -192,8 +192,8 @@ fn check_param(text: &str) {
         Some((name, value)) => (name, Some(value)),
         None => (text, None),
     };
-    let param: Result<QueryParam, ParseError> = QueryParam::new(text);
-    let expected: Result<(&str, Option<&str>), ParseError> = if valid {
+    let param: Result<QueryParam, Error> = QueryParam::new(text);
+    let expected: Result<(&str, Option<&str>), Error> = if valid {
         Ok((name, value))
     } else {
         Err(InvalidQueryParam)
@@ -214,7 +214,6 @@ fn check_decoded(param: QueryParam, text: &str) {
     assert_eq!(param.to_string(), text);
     assert_eq!(param.decoded_name(), decode(param.name(), true));
 
-    let value: Option<Result<Cow<str>, ParseError>> =
-        param.value().map(|value| decode(value, true));
+    let value: Option<Result<Cow<str>, Error>> = param.value().map(|value| decode(value, true));
     assert_eq!(param.decoded_value(), value.transpose());
 }

@@ -1,10 +1,10 @@
-use crate::ParseError::InvalidFragment;
-use crate::{Fragment, ParseError};
+use crate::Error::InvalidFragment;
+use crate::{Error, Fragment};
 
 /// Checks the optional `fragment`.
 ///
 /// The `fragment` must be a valid fragment or be empty.
-pub(crate) const fn check_fragment(fragment: &str) -> Result<(), ParseError> {
+pub(crate) const fn check_fragment(fragment: &str) -> Result<(), Error> {
     if fragment.is_empty() || Fragment::is_valid(fragment) {
         Ok(())
     } else {
@@ -14,13 +14,13 @@ pub(crate) const fn check_fragment(fragment: &str) -> Result<(), ParseError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::InvalidFragment;
+    use crate::Error;
+    use crate::Error::InvalidFragment;
     use crate::parse::check_fragment;
 
     #[test]
     fn fragment() {
-        let test_cases: &[(&str, Result<(), ParseError>)] = &[
+        let test_cases: &[(&str, Result<(), Error>)] = &[
             ("", Ok(())),
             ("fragment", Err(InvalidFragment)),
             ("#", Ok(())),
@@ -30,7 +30,7 @@ mod tests {
             ("#fragment ", Err(InvalidFragment)),
         ];
         for (fragment, expected) in test_cases {
-            let result: Result<(), ParseError> = check_fragment(fragment);
+            let result: Result<(), Error> = check_fragment(fragment);
             assert_eq!(result, *expected, "fragment={}", fragment);
         }
     }

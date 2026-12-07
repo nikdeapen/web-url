@@ -1,5 +1,5 @@
-use crate::ParseError;
-use crate::ParseError::InvalidPort;
+use crate::Error;
+use crate::Error::InvalidPort;
 
 /// Parses the optional port from the `port` string, which is empty or starts with the ':'.
 ///
@@ -8,7 +8,7 @@ use crate::ParseError::InvalidPort;
 /// - An empty port means the default port of the scheme, so it is parsed as if there were no port.
 ///
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.2.3>
-pub(crate) fn parse_port(port: &str) -> Result<Option<u16>, ParseError> {
+pub(crate) fn parse_port(port: &str) -> Result<Option<u16>, Error> {
     debug_assert!(port.is_empty() || port.starts_with(':'));
 
     let Some(digits) = port.strip_prefix(':') else {
@@ -48,11 +48,11 @@ pub(crate) const fn port_decimal_len(port: u16) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError;
-    use crate::ParseError::InvalidPort;
+    use crate::Error;
+    use crate::Error::InvalidPort;
     use crate::parse::{self, parse_port};
 
-    type TestCase<'a> = (&'a str, Result<Option<u16>, ParseError>);
+    type TestCase<'a> = (&'a str, Result<Option<u16>, Error>);
 
     #[test]
     fn port() {
@@ -78,7 +78,7 @@ mod tests {
             (":99999", Err(InvalidPort)),
         ];
         for (port, expected) in test_cases {
-            let result: Result<Option<u16>, ParseError> = parse_port(port);
+            let result: Result<Option<u16>, Error> = parse_port(port);
             assert_eq!(result, *expected, "port={}", port);
         }
     }

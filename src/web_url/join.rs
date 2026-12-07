@@ -1,4 +1,4 @@
-use crate::{ParseError, WebUrl};
+use crate::{Error, WebUrl};
 use alloc::string::String;
 
 impl WebUrl {
@@ -21,11 +21,11 @@ impl WebUrl {
     /// - So a relative path like `g:h` is read as a URL, which fails, & is written as `./g:h`.
     ///
     /// # Errors
-    /// - The [ParseError] of the resolved URL if it is not a valid web-based URL.
+    /// - The [Error] of the resolved URL if it is not a valid web-based URL.
     ///
     /// # RFC 3986
     /// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2>
-    pub fn join(&self, reference: &str) -> Result<Self, ParseError> {
+    pub fn join(&self, reference: &str) -> Result<Self, Error> {
         // The kept start of this URL & the `reference` are the resolved URL, not yet normalized.
         // The parser validates the `reference` & removes its dot-segments.
         let base: &str = &self.url[..self.kept_len(reference)];
@@ -66,20 +66,20 @@ impl WebUrl {
 
 #[cfg(test)]
 mod tests {
-    use crate::ParseError::{
+    use crate::Error::{
         InvalidFragment, InvalidHost, InvalidPath, InvalidPort, InvalidQuery, InvalidScheme,
         UserInfoNotSupported,
     };
-    use crate::{ParseError, WebUrl};
+    use crate::{Error, WebUrl};
     use std::str::FromStr;
 
-    type TestCase<'a> = (&'a str, Result<&'a str, ParseError>);
+    type TestCase<'a> = (&'a str, Result<&'a str, Error>);
 
     fn check(base: &str, test_cases: &[TestCase]) {
         let base: WebUrl = WebUrl::from_str(base).unwrap();
         for (reference, expected) in test_cases {
-            let url: Result<WebUrl, ParseError> = base.join(reference);
-            let result: Result<&str, ParseError> =
+            let url: Result<WebUrl, Error> = base.join(reference);
+            let result: Result<&str, Error> =
                 url.as_ref().map(WebUrl::as_str).map_err(|error| *error);
             assert_eq!(result, *expected, "base={} reference={}", base, reference);
         }

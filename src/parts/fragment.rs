@@ -1,5 +1,5 @@
-use crate::ParseError::InvalidFragment;
-use crate::{ParseError, parse};
+use crate::Error::InvalidFragment;
+use crate::{Error, parse};
 use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL fragment.
@@ -31,8 +31,8 @@ impl<'a> Fragment<'a> {
     /// Creates a new fragment.
     ///
     /// # Errors
-    /// - [ParseError::InvalidFragment] if the `fragment` is not valid.
-    pub const fn new(fragment: &'a str) -> Result<Self, ParseError> {
+    /// - [Error::InvalidFragment] if the `fragment` is not valid.
+    pub const fn new(fragment: &'a str) -> Result<Self, Error> {
         if Self::is_valid(fragment) {
             Ok(Self { fragment })
         } else {
@@ -52,7 +52,7 @@ impl<'a> Fragment<'a> {
 }
 
 impl<'a> TryFrom<&'a str> for Fragment<'a> {
-    type Error = ParseError;
+    type Error = Error;
 
     fn try_from(fragment: &'a str) -> Result<Self, Self::Error> {
         Self::new(fragment)
