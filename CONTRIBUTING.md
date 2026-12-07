@@ -46,7 +46,8 @@ Each target checks the crate against a second implementation of the documented r
 
 - `parse`: the parser & its normalization, one part of the URL at a time, & the user info split.
 - `join`: the reference resolution, with the algorithm of RFC 3986.
-- `mutate`: the mutation of each part, which must be the same as parsing the URL with that part.
+- `mutate`: the mutation of each part, which must be the same as parsing the URL with that part, &
+  the URL string with decoded user info.
 - `params`: the query param mutations, with the params as a list.
 - `parts`: the component types, their iterators, their decoded text, & the user info.
 - `serde`: the serde impls, which read every form of a URL by the rules of `parse`.

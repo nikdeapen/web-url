@@ -29,6 +29,8 @@
     - Each is written as its string in every format.
     - The component types borrow from the input, so they are read from a string without escapes.
 - Added `WebUrl::add_segment` & `with_segment` to add a percent-encoded segment to the path.
+- Added `WebUrl::to_string_with_decoded_user_info` to write a URL with user info from a plain
+  username & password, which are percent-encoded like a decoded param.
 - Added `Fragment::decoded_value` to get the decoded fragment.
 - Made `QueryParam::is_name` & `is_decoded_name` public, so every param with a name can be found.
 - Added `no_std` support. The crate always needs `alloc`, since a `WebUrl` owns its string.
