@@ -5,6 +5,7 @@
 - The crate is `no_std`, since nothing in it needs `std`.
 - The crate always needs `alloc`, since a `WebUrl` owns its string.
 - The `std` & `serde` features turn on the same features of `address`, since it is re-exported.
+- `address` 0.29 is set for 1.0, but stays at 0.29 until it has been used for a long time.
 - Without `std`, resolving a host through `web_url::address` needs a direct `address` dependency.
 
 ## URLs
