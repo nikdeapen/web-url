@@ -37,6 +37,9 @@ const PATHS: &[&str] = &[
     "/", "//", "/a", "/a/b/", "/a/../b", "/./", "/%7e/%2f", "/a%2Fb",
 ];
 
+/// The path segments, which are normalized like a segment of a parsed path.
+const SEGMENTS: &[&str] = &["", "b", "%7e", "%2f", "a%2Fb", ".a", "..."];
+
 /// The queries, with the '?' that starts a query.
 const QUERIES: &[Option<&str>] = &[None, Some("?"), Some("?a"), Some("?a=1&b"), Some("?%2f")];
 
@@ -123,6 +126,20 @@ fn set_path() {
             let result: WebUrl = url.clone().with_path(Path::new(path).unwrap());
             let expected: WebUrl = with_part(&url, 3, path);
             assert_eq!(result, expected, "url={} path={}", url, path);
+        }
+    }
+}
+
+#[test]
+fn add_segment() {
+    for url in urls() {
+        for segment in SEGMENTS {
+            let result: WebUrl = url.clone().with_segment(segment).unwrap();
+            let path: &str = url.path().as_str();
+            let slash: &str = if path.ends_with('/') { "" } else { "/" };
+            let expected: WebUrl =
+                with_part(&url, 3, format!("{}{}{}", path, slash, segment).as_str());
+            assert_eq!(result, expected, "url={} segment={}", url, segment);
         }
     }
 }

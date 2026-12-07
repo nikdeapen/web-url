@@ -7,6 +7,17 @@ use core::fmt::{Debug, Display, Formatter};
 /// - The `query` string will not be empty and will always start with a '?'.
 /// - The `query` value (after the '?') may be empty.
 ///
+/// # Examples
+/// ```
+/// use web_url::{Query, QueryParam};
+///
+/// let query: Query = Query::new("?a=1&b").unwrap();
+/// assert_eq!(query.value(), "a=1&b");
+///
+/// let names: Vec<&str> = query.params().map(QueryParam::name).collect();
+/// assert_eq!(names, ["a", "b"]);
+/// ```
+///
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.4>
 #[must_use]

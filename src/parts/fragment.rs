@@ -7,6 +7,15 @@ use core::fmt::{Debug, Display, Formatter};
 /// - The `fragment` string will not be empty and will always start with a '#'.
 /// - The `fragment` value (after the '#') may be empty.
 ///
+/// # Examples
+/// ```
+/// use web_url::Fragment;
+///
+/// let fragment: Fragment = Fragment::new("#intro").unwrap();
+/// assert_eq!(fragment.value(), "intro");
+/// assert!(Fragment::new("intro").is_err());
+/// ```
+///
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.5>
 #[must_use]

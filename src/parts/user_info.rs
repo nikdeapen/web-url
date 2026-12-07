@@ -7,39 +7,143 @@ use core::fmt::{Debug, Formatter};
 /// The user info of a web-based URL: `username[:password]`.
 ///
 /// - A [WebUrl] never holds user info, so this is split off by [WebUrl::parse_with_user_info].
+/// - It can also be created from its text & written into a URL with `to_url_string`.
+/// - The text is percent-encoded, like the text of the other component types.
 /// - The `username` may be empty & the `password` may be empty or absent.
 /// - The `Debug` output never shows the username or the password & there is no `Display` output.
+///
+/// # Examples
+/// ```
+/// use std::str::FromStr;
+/// use web_url::{UserInfo, WebUrl};
+///
+/// let user_info: UserInfo = UserInfo::from_parts("user", Some("p%40ss")).unwrap();
+/// assert_eq!(user_info.decoded_password().unwrap().as_deref(), Some("p@ss"));
+///
+/// let url: WebUrl = WebUrl::from_str("https://example.com/").unwrap();
+/// assert_eq!(user_info.to_url_string(&url), "https://user:p%40ss@example.com/");
+/// ```
 ///
 /// # RFC 3986
 /// The user info is `*( unreserved / pct-encoded / sub-delims / ":" )`.
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1>
 #[must_use]
-#[derive(Copy, Clone, Eq, PartialEq, Hash)]
+#[derive(Copy, Clone, Ord, PartialOrd, Eq, PartialEq, Hash)]
 pub struct UserInfo<'a> {
     username: &'a str,
     password: Option<&'a str>,
 }
 
 impl<'a> UserInfo<'a> {
+    //! Validation
+
+    /// Checks if the `username` is valid.
+    ///
+    /// A username never has a ':' char, since the username ends at the first one.
+    #[must_use]
+    pub const fn is_valid_username(username: &str) -> bool {
+        parse::is_valid_chars(username.as_bytes(), "/?@:")
+    }
+
+    /// Checks if the `password` is valid.
+    #[must_use]
+    pub const fn is_valid_password(password: &str) -> bool {
+        parse::is_valid_chars(password.as_bytes(), "/?@")
+    }
+
+    /// Checks if the `user_info` is valid.
+    #[must_use]
+    pub const fn is_valid(user_info: &str) -> bool {
+        let (username, password) = Self::split(user_info);
+        Self::is_valid_parts(username, password)
+    }
+
+    /// Checks if the `username` & optional `password` are valid.
+    const fn is_valid_parts(username: &str, password: Option<&str>) -> bool {
+        Self::is_valid_username(username)
+            && match password {
+                Some(password) => Self::is_valid_password(password),
+                None => true,
+            }
+    }
+
+    /// Splits the `user_info` into a username & optional password at its first ':' char.
+    const fn split(user_info: &str) -> (&str, Option<&str>) {
+        // The ':' char is found by hand since `str::split_once` is not const.
+        let bytes: &[u8] = user_info.as_bytes();
+        let mut index: usize = 0;
+        while index < bytes.len() {
+            if bytes[index] == b':' {
+                let (username, password) = user_info.split_at(index);
+                let (_, password) = password.split_at(1);
+                return (username, Some(password));
+            }
+            index += 1;
+        }
+        (user_info, None)
+    }
+}
+
+impl<'a> UserInfo<'a> {
     //! Construction
 
-    /// Parses the `user_info`, which is split into the username & password at its first ':' char.
+    /// Creates a new user info from the `user_info`, which is split at its first ':' char.
+    ///
+    /// # Errors
+    /// - [Error::InvalidUserInfo] if the `user_info` is not valid.
+    pub const fn new(user_info: &'a str) -> Result<Self, Error> {
+        let (username, password) = Self::split(user_info);
+        Self::from_parts(username, password)
+    }
+
+    /// Creates a new user info from the `user_info`, which is split at its first ':' char.
+    ///
+    /// # Safety
+    /// The `user_info` must be valid.
+    pub const unsafe fn new_unchecked(user_info: &'a str) -> Self {
+        // A valid user info split at its first ':' char is a valid username & password.
+        let (username, password) = Self::split(user_info);
+        unsafe { Self::from_parts_unchecked(username, password) }
+    }
+
+    /// Creates a new user info from the `username` & optional `password`.
+    ///
+    /// # Errors
+    /// - [Error::InvalidUserInfo] if the `username` or `password` is not valid.
+    pub const fn from_parts(username: &'a str, password: Option<&'a str>) -> Result<Self, Error> {
+        if Self::is_valid_parts(username, password) {
+            Ok(Self { username, password })
+        } else {
+            Err(InvalidUserInfo)
+        }
+    }
+
+    /// Creates a new user info from the `username` & optional `password`.
+    ///
+    /// # Safety
+    /// The `username` & `password` must be valid.
+    pub const unsafe fn from_parts_unchecked(username: &'a str, password: Option<&'a str>) -> Self {
+        debug_assert!(Self::is_valid_parts(username, password));
+
+        Self { username, password }
+    }
+
+    /// Parses the user info from the bytes of a URL.
     ///
     /// # Errors
     /// - [Error::InvalidUserInfo] if the `user_info` is not valid.
     pub(crate) fn parse(user_info: &'a [u8]) -> Result<Self, Error> {
-        if !parse::is_valid_chars(user_info, "/?@") {
-            return Err(InvalidUserInfo);
-        }
+        // A valid user info is ASCII, so text that is not UTF-8 is not valid either.
+        let user_info: &str = core::str::from_utf8(user_info).map_err(|_| InvalidUserInfo)?;
+        Self::new(user_info)
+    }
+}
 
-        // The valid chars are ASCII, so the user info is valid UTF-8.
-        debug_assert!(user_info.is_ascii());
-        let user_info: &str = unsafe { core::str::from_utf8_unchecked(user_info) };
-        let (username, password) = match user_info.split_once(':') {
-            Some((username, password)) => (username, Some(password)),
-            None => (user_info, None),
-        };
-        Ok(Self { username, password })
+impl<'a> TryFrom<&'a str> for UserInfo<'a> {
+    type Error = Error;
+
+    fn try_from(user_info: &'a str) -> Result<Self, Self::Error> {
+        Self::new(user_info)
     }
 }
 
@@ -161,6 +265,39 @@ mod tests {
             let result: Expected = UserInfo::parse(input)
                 .map(|user_info| (user_info.username(), user_info.password()));
             assert_eq!(result, *expected, "input={}", input.escape_ascii());
+
+            // Text is split & validated the same way as the bytes of a URL.
+            if let Ok(text) = std::str::from_utf8(input) {
+                let result: Expected = UserInfo::try_from(text)
+                    .map(|user_info| (user_info.username(), user_info.password()));
+                assert_eq!(result, *expected, "text={}", text);
+                assert_eq!(UserInfo::is_valid(text), expected.is_ok(), "text={}", text);
+            }
+        }
+    }
+
+    #[test]
+    fn from_parts() {
+        // The username can't have a ':' char, since the username ends at the first one.
+        let test_cases: &[((&str, Option<&str>), bool)] = &[
+            (("user", None), true),
+            (("", Some("")), true),
+            (("user", Some("pa:ss")), true),
+            (("u%3Ar", Some("p%40ss")), true),
+            (("us:er", None), false),
+            (("user", Some("p@ss")), false),
+            (("us/er", None), false),
+            (("user", Some("p?ss")), false),
+            (("user", Some("%zz")), false),
+        ];
+        for ((username, password), expected) in test_cases {
+            let message: String = format!("username={} password={:?}", username, password);
+            let result: bool = UserInfo::from_parts(username, *password).is_ok();
+            assert_eq!(result, *expected, "{}", message);
+
+            let is_valid: bool = UserInfo::is_valid_username(username)
+                && password.is_none_or(UserInfo::is_valid_password);
+            assert_eq!(is_valid, *expected, "{}", message);
         }
     }
 

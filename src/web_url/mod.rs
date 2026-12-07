@@ -22,3 +22,4 @@ mod port;
 mod query;
 mod query_param;
 mod scheme;
+mod segment;

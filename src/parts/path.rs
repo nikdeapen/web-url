@@ -9,6 +9,16 @@ use core::fmt::{Debug, Display, Formatter};
 /// - A path made with `new` is not normalized, so it may have dot-segments like `/a/../b`.
 /// - Only the path of a [WebUrl](crate::WebUrl) is in its canonical form.
 ///
+/// # Examples
+/// ```
+/// use web_url::Path;
+///
+/// let path: Path = Path::new("/a/b%20c/").unwrap();
+/// assert_eq!(path.value(), "a/b%20c/");
+/// assert_eq!(path.segments().collect::<Vec<&str>>(), ["a", "b%20c", ""]);
+/// assert!(Path::new("a/b").is_err());
+/// ```
+///
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-3.3>
 #[must_use]

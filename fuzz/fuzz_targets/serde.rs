@@ -6,10 +6,11 @@ use serde::de::value::{
     BorrowedStrDeserializer, BytesDeserializer, Error as DeError, StrDeserializer,
     StringDeserializer,
 };
-use serde::{Deserialize, Deserializer, forward_to_deserialize_any};
+use serde::{Deserialize, Deserializer, Serialize, forward_to_deserialize_any};
 use serde_json::Value;
+use std::fmt::Debug;
 use std::str::FromStr;
-use web_url::WebUrl;
+use web_url::{Error, Fragment, Path, Query, QueryParam, Scheme, WebUrl};
 
 fuzz_target!(|data: &[u8]| {
     // Every form of the data is read by the rules of `parse`, with the same error.
@@ -22,6 +23,7 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(read(StrDeserializer::new(text)), expected);
         assert_eq!(read(StringDeserializer::new(String::from(text))), expected);
         check_json(text, &expected);
+        check_parts(text);
     }
     check_postcard(data);
 
@@ -51,6 +53,31 @@ fn check_json(text: &str, expected: &Result<WebUrl, String>) {
     let result: Result<WebUrl, String> =
         serde_json::from_value(value).map_err(|error| error.to_string());
     assert_eq!(result, *expected);
+}
+
+/// Checks that each part type is read from the borrowed `text` by the rules of its `new`.
+fn check_parts(text: &str) {
+    check_part(text, Scheme::new(text));
+    check_part(text, Path::new(text));
+    check_part(text, Query::new(text));
+    check_part(text, QueryParam::new(text));
+    check_part(text, Fragment::new(text));
+}
+
+/// Checks that a part is read from the borrowed `text` as the `expected` & written as the `text`.
+fn check_part<'a, T>(text: &'a str, expected: Result<T, Error>)
+where
+    T: Deserialize<'a> + Serialize + PartialEq + Debug,
+{
+    let deserializer: BorrowedStrDeserializer<DeError> = BorrowedStrDeserializer::new(text);
+    let result: Result<T, String> = T::deserialize(deserializer).map_err(|error| error.to_string());
+    let expected: Result<T, String> = expected.map_err(|error| error.to_string());
+    assert_eq!(result, expected);
+
+    if let Ok(part) = expected {
+        let json: String = serde_json::to_string(&part).unwrap();
+        assert_eq!(json, serde_json::to_string(text).unwrap());
+    }
 }
 
 /// Checks that the `data` is read as a postcard string by the rules of `parse`.
