@@ -22,7 +22,7 @@ use std::str::FromStr;
 use web_url::{QueryParam, WebUrl};
 
 // Parsing normalizes the URL: the scheme & host are lowercased & the port is rewritten.
-let url = WebUrl::from_str("HTTPS://Example.com:0443/path?key=value#section").unwrap();
+let url: WebUrl = WebUrl::from_str("HTTPS://Example.com:0443/path?key=value#section").unwrap();
 assert_eq!(url.as_str(), "https://example.com:443/path?key=value#section");
 assert_eq!(url.scheme().as_str(), "https");
 assert_eq!(url.host().to_string(), "example.com");
@@ -33,7 +33,7 @@ assert_eq!(url.fragment().unwrap().as_str(), "#section");
 
 // URLs can be mutated in place; a URL parsed without a path gets the path '/'.
 let param: QueryParam = QueryParam::try_from("page=2").unwrap();
-let url = WebUrl::from_str("https://example.com").unwrap().with_param(param);
+let url: WebUrl = WebUrl::from_str("https://example.com").unwrap().with_param(param);
 assert_eq!(url.as_str(), "https://example.com/?page=2");
 ```
 
@@ -63,7 +63,7 @@ web-url = { version = "0.13.0", default-features = false }
 ## Rust Version
 
 The minimum supported Rust version is the `rust-version` in `Cargo.toml`, which the build checks.
-Raising it is a minor version change, not a breaking one.
+Raising it is a breaking change.
 
 ## The URL Format
 
@@ -98,10 +98,10 @@ Code that needs the user info, like a database or proxy client, can split it off
 `WebUrl::parse_with_user_info`. The user info is returned as a `UserInfo` beside the URL:
 
 ```rust
-use web_url::WebUrl;
+use web_url::{UserInfo, WebUrl};
 
 let (url, user_info) = WebUrl::parse_with_user_info(b"https://user:p%40ss@example.com/").unwrap();
-let user_info = user_info.unwrap();
+let user_info: UserInfo = user_info.unwrap();
 assert_eq!(url.as_str(), "https://example.com/");
 assert_eq!(user_info.username(), "user");
 assert_eq!(user_info.decoded_password().unwrap().as_deref(), Some("p@ss"));
@@ -161,15 +161,15 @@ is removed from both:
 use std::str::FromStr;
 use web_url::WebUrl;
 
-let explicit = WebUrl::from_str("https://example.com:443/").unwrap();
-let implicit = WebUrl::from_str("https://example.com/").unwrap();
+let explicit: WebUrl = WebUrl::from_str("https://example.com:443/").unwrap();
+let implicit: WebUrl = WebUrl::from_str("https://example.com/").unwrap();
 assert_ne!(explicit, implicit);
 
 assert_eq!(explicit.port(), Some(443));
 assert_eq!(implicit.port(), None);
 assert_eq!(implicit.port_or_default(), Some(443));
 
-let explicit = explicit.without_default_port();
+let explicit: WebUrl = explicit.without_default_port();
 assert_eq!(explicit.as_str(), "https://example.com/");
 assert_eq!(explicit, implicit);
 ```
@@ -222,7 +222,8 @@ use std::borrow::Cow;
 use std::str::FromStr;
 use web_url::{QueryParam, WebUrl};
 
-let url = WebUrl::from_str("https://example.com/my%20files/a%2Fb?q=rust+%26+cargo").unwrap();
+let text: &str = "https://example.com/my%20files/a%2Fb?q=rust+%26+cargo";
+let url: WebUrl = WebUrl::from_str(text).unwrap();
 
 let segments: Vec<Cow<str>> = url.path().decoded_segments().collect::<Result<_, _>>().unwrap();
 assert_eq!(segments, ["my files", "a/b"]);
@@ -231,10 +232,10 @@ let param: QueryParam = url.query().unwrap().decoded_param("q").unwrap();
 assert_eq!(param.value(), Some("rust+%26+cargo"));
 assert_eq!(param.decoded_value().unwrap().as_deref(), Some("rust & cargo"));
 
-let url = url.with_decoded_param("tag", Some("c++ & rust"));
+let url: WebUrl = url.with_decoded_param("tag", Some("c++ & rust"));
 assert_eq!(url.query().unwrap().as_str(), "?q=rust+%26+cargo&tag=c%2B%2B%20%26%20rust");
 
-let url = url.with_decoded_segment("notes v2.txt").unwrap();
+let url: WebUrl = url.with_decoded_segment("notes v2.txt").unwrap();
 assert_eq!(url.path().as_str(), "/my%20files/a%2Fb/notes%20v2.txt");
 ```
 
@@ -285,7 +286,7 @@ relative path, & no char of the reference is trimmed or rewritten.
 use std::str::FromStr;
 use web_url::WebUrl;
 
-let base = WebUrl::from_str("https://example.com/docs/guide/intro?v=1#top").unwrap();
+let base: WebUrl = WebUrl::from_str("https://example.com/docs/guide/intro?v=1#top").unwrap();
 let join = |reference: &str| base.join(reference).unwrap().to_string();
 
 assert_eq!(join("setup"), "https://example.com/docs/guide/setup");

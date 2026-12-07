@@ -18,7 +18,7 @@ pub enum Error {
 
     /// The URL has user info, which a [WebUrl](crate::WebUrl) never holds.
     ///
-    /// The user info can be split off with `WebUrl::parse_with_user_info`.
+    /// It can be split off by [WebUrl::parse_with_user_info](crate::WebUrl::parse_with_user_info).
     UserInfoNotSupported,
 
     /// The user info is invalid.
@@ -77,6 +77,9 @@ impl core::error::Error for Error {}
 #[cfg(test)]
 mod tests {
     use crate::Error;
+    use std::boxed::Box;
+    use std::format;
+    use std::string::ToString;
 
     #[test]
     fn display() {

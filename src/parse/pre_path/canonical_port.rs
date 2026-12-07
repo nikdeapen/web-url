@@ -54,6 +54,7 @@ impl CanonicalPort {
 #[cfg(test)]
 mod tests {
     use crate::parse::CanonicalPort;
+    use std::format;
 
     #[test]
     fn new() {

@@ -8,6 +8,7 @@ use core::fmt::{Debug, Formatter};
 ///
 /// - A [WebUrl] never holds user info, so this is split off by [WebUrl::parse_with_user_info].
 /// - It can also be created from its text & written into a URL with `to_url_string`.
+/// - A plain username & password are written with [WebUrl::to_string_with_decoded_user_info].
 /// - The text is percent-encoded, like the text of the component types.
 /// - The text is kept as it is written, so `%7e` & `~` are different usernames to `Eq`.
 /// - The `username` may be empty & the `password` may be empty or absent.
@@ -223,7 +224,9 @@ mod tests {
     use crate::Error::{InvalidUserInfo, InvalidUtf8};
     use crate::{Error, UserInfo, WebUrl};
     use std::borrow::Cow;
+    use std::format;
     use std::str::FromStr;
+    use std::string::String;
 
     #[test]
     fn parse() {

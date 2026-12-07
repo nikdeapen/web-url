@@ -67,6 +67,8 @@ mod tests {
         BorrowedBytesDeserializer, BorrowedStrDeserializer, BytesDeserializer, Error as DeError,
     };
     use serde::{Deserialize, Serialize};
+    use std::string::{String, ToString};
+    use std::vec::Vec;
 
     /// Reads a part from the `json` & writes it back, with the message of any error.
     type Read = fn(&str) -> Result<String, String>;

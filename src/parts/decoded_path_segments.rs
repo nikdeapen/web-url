@@ -53,6 +53,7 @@ mod tests {
     use crate::Error::InvalidUtf8;
     use crate::{Error, Path};
     use std::borrow::Cow;
+    use std::vec::Vec;
 
     type Segment<'a> = Result<&'a str, Error>;
 

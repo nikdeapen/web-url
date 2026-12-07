@@ -72,6 +72,8 @@ impl Octets {
 #[cfg(test)]
 mod tests {
     use crate::parse::Octets;
+    use std::format;
+    use std::string::String;
 
     #[test]
     fn of() {

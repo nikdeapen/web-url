@@ -83,7 +83,10 @@ mod tests {
     use serde::de::Visitor;
     use serde::de::value::{BytesDeserializer, Error as DeError};
     use serde_json::Value;
+    use std::format;
     use std::str::FromStr;
+    use std::string::{String, ToString};
+    use std::vec::Vec;
 
     #[test]
     fn json() {

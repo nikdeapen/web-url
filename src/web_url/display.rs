@@ -16,7 +16,9 @@ impl Display for WebUrl {
 #[cfg(test)]
 mod tests {
     use crate::WebUrl;
+    use std::format;
     use std::str::FromStr;
+    use std::string::ToString;
 
     #[test]
     fn display() {

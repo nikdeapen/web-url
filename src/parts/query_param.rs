@@ -248,6 +248,8 @@ mod tests {
     use crate::{Error, QueryParam};
     use std::borrow::Cow;
     use std::fmt::Display;
+    use std::format;
+    use std::string::{String, ToString};
 
     /// `(name, value)`
     type ParamParts<'a> = (&'a str, Option<&'a str>);

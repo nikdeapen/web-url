@@ -37,7 +37,7 @@ impl WebUrl {
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn set_query<'a, Q: Into<Option<Query<'a>>>>(&mut self, query: Q) {
         let query: Option<Query> = query.into();
-        let query: &str = query.map(Query::as_str).unwrap_or("");
+        let query: &str = query.map_or("", Query::as_str);
 
         // A query is valid & its hex digits are made uppercase below.
         unsafe { self.splice_unchecked(Part::Query, query) };

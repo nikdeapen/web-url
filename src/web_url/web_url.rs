@@ -255,6 +255,7 @@ mod tests {
     use crate::WebUrl;
     use address::IPv4Address;
     use std::str::FromStr;
+    use std::string::String;
 
     #[test]
     #[cfg(target_pointer_width = "64")]

@@ -81,6 +81,7 @@ impl<'a> FusedIterator for QueryParams<'a> {}
 #[cfg(test)]
 mod tests {
     use crate::Query;
+    use std::vec::Vec;
 
     /// `(name, value)`
     type ParamParts<'a> = (&'a str, Option<&'a str>);

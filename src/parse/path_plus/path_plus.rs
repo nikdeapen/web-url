@@ -68,7 +68,7 @@ fn parse_query_len(query_plus: &str) -> Result<usize, Error> {
     let (query, after_query) = parse_query(query_plus)?;
     check_fragment(after_query)?;
 
-    Ok(query.map(|q| q.as_str().len()).unwrap_or(0))
+    Ok(query.map_or(0, |query| query.as_str().len()))
 }
 
 #[cfg(test)]

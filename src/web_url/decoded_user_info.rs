@@ -9,8 +9,8 @@ impl WebUrl {
 
     /// Writes this URL with the user info of the decoded `username` & `password` after its `//`.
     ///
-    /// The string reads back with [WebUrl::parse_with_user_info] to this URL & user info that
-    /// decodes to the `username` & `password`.
+    /// - The string reads back with [WebUrl::parse_with_user_info] to this URL.
+    /// - Its user info decodes to the `username` & `password`.
     ///
     /// # Panics
     /// Panics if the encoded user info is too long to allocate.
@@ -42,7 +42,9 @@ impl WebUrl {
 #[cfg(test)]
 mod tests {
     use crate::{UserInfo, WebUrl};
+    use std::format;
     use std::str::FromStr;
+    use std::string::String;
 
     #[test]
     fn to_string_with_decoded_user_info() {

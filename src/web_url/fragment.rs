@@ -35,7 +35,7 @@ impl WebUrl {
     pub fn set_fragment<'a, F: Into<Option<Fragment<'a>>>>(&mut self, fragment: F) {
         let fragment: Option<Fragment> = fragment.into();
         let base_len: usize = self.offsets.query_end as usize;
-        Self::check_len(base_len + fragment.map(|f| f.as_str().len()).unwrap_or(0));
+        Self::check_len(base_len + fragment.map_or(0, |fragment| fragment.as_str().len()));
         self.url.truncate(base_len);
         if let Some(fragment) = fragment {
             self.url.push_str(fragment.as_str());

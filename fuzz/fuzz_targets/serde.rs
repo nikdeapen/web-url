@@ -110,6 +110,7 @@ struct ByteBufDeserializer {
 impl ByteBufDeserializer {
     //! Construction
 
+    /// Creates a new [ByteBufDeserializer] that gives the `bytes` to the visitor.
     fn new(bytes: Vec<u8>) -> Self {
         Self { bytes }
     }
@@ -126,7 +127,8 @@ impl<'de> Deserializer<'de> for ByteBufDeserializer {
     }
 
     forward_to_deserialize_any! {
-        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf option
-        unit unit_struct newtype_struct seq tuple tuple_struct map struct enum identifier ignored_any
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
+        option unit unit_struct newtype_struct seq tuple tuple_struct map struct enum identifier
+        ignored_any
     }
 }

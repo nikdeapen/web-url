@@ -49,6 +49,7 @@ mod tests {
     use crate::Error;
     use crate::Error::InvalidPort;
     use crate::parse::{self, parse_port};
+    use std::string::ToString;
 
     type TestCase<'a> = (&'a str, Result<Option<u16>, Error>);
 

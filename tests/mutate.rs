@@ -40,6 +40,9 @@ const PATHS: &[&str] = &[
 /// The path segments, which are normalized like a segment of a parsed path.
 const SEGMENTS: &[&str] = &["", "b", "%7e", "%2f", "a%2Fb", ".a", "..."];
 
+/// The decoded path segments, which are percent-encoded as they are added.
+const DECODED_SEGMENTS: &[&str] = &["", "b", "~", "%", "a/b", "a b", ".a", "...", "\u{e9}"];
+
 /// The queries, with the '?' that starts a query.
 const QUERIES: &[Option<&str>] = &[None, Some("?"), Some("?a"), Some("?a=1&b"), Some("?%2f")];
 
@@ -48,6 +51,16 @@ const FRAGMENTS: &[Option<&str>] = &[None, Some("#"), Some("#f"), Some("#%2f")];
 
 /// The query params.
 const PARAMS: &[&str] = &["", "a", "a=", "a=1", "%2f=%2f"];
+
+/// The decoded query params, which are percent-encoded as they are added.
+const DECODED_PARAMS: &[(&str, Option<&str>)] = &[
+    ("", None),
+    ("a", None),
+    ("a", Some("")),
+    ("a b", Some("1+2")),
+    ("&=", Some("&=")),
+    ("\u{e9}", Some("%")),
+];
 
 /// Gets the URLs that are mutated.
 fn urls() -> impl Iterator<Item = WebUrl> {
@@ -72,6 +85,41 @@ fn with_part(url: &WebUrl, index: usize, piece: &str) -> WebUrl {
     let mut parts: Parts = parts_of(url);
     parts[index] = String::from(piece);
     WebUrl::from_str(parts.concat().as_str()).unwrap()
+}
+
+/// Gets the path of the `url` with the `segment` added.
+///
+/// The `segment` replaces the empty last segment of a path that ends with a '/' char.
+fn path_with(url: &WebUrl, segment: &str) -> String {
+    let path: &str = url.path().as_str();
+    let slash: &str = if path.ends_with('/') { "" } else { "/" };
+    format!("{}{}{}", path, slash, segment)
+}
+
+/// Gets the query of the `url` with the `param` added.
+///
+/// The `param` follows a '&' char when the `url` has a query, even one that is just a '?' char.
+fn query_with(url: &WebUrl, param: &str) -> String {
+    match url.query() {
+        Some(query) => format!("{}&{}", query, param),
+        None => format!("?{}", param),
+    }
+}
+
+/// Percent-encodes every byte of the `text` but the unreserved chars.
+///
+/// # RFC 3986
+/// <https://www.rfc-editor.org/rfc/rfc3986#section-2.3>
+fn encode(text: &str) -> String {
+    let mut encoded: String = String::default();
+    for c in text.bytes() {
+        if c.is_ascii_alphanumeric() || b"-._~".contains(&c) {
+            encoded.push(char::from(c));
+        } else {
+            encoded.push_str(format!("%{:02X}", c).as_str());
+        }
+    }
+    encoded
 }
 
 /// Parses the `host`, which is a domain name, an IPv4 address, or a bracketed IPv6 address.
@@ -135,10 +183,19 @@ fn add_segment() {
     for url in urls() {
         for segment in SEGMENTS {
             let result: WebUrl = url.clone().with_segment(segment).unwrap();
-            let path: &str = url.path().as_str();
-            let slash: &str = if path.ends_with('/') { "" } else { "/" };
-            let expected: WebUrl =
-                with_part(&url, 3, format!("{}{}{}", path, slash, segment).as_str());
+            let expected: WebUrl = with_part(&url, 3, path_with(&url, segment).as_str());
+            assert_eq!(result, expected, "url={} segment={}", url, segment);
+        }
+    }
+}
+
+#[test]
+fn add_decoded_segment() {
+    for url in urls() {
+        for segment in DECODED_SEGMENTS {
+            let result: WebUrl = url.clone().with_decoded_segment(segment).unwrap();
+            let path: String = path_with(&url, encode(segment).as_str());
+            let expected: WebUrl = with_part(&url, 3, path.as_str());
             assert_eq!(result, expected, "url={} segment={}", url, segment);
         }
     }
@@ -150,7 +207,7 @@ fn set_query() {
         for query in QUERIES {
             let result: WebUrl = url
                 .clone()
-                .with_query(query.map(|q| Query::new(q).unwrap()));
+                .with_query(query.map(|query| Query::new(query).unwrap()));
             let expected: WebUrl = with_part(&url, 4, query.unwrap_or(""));
             assert_eq!(result, expected, "url={} query={:?}", url, query);
         }
@@ -161,8 +218,9 @@ fn set_query() {
 fn set_fragment() {
     for url in urls() {
         for fragment in FRAGMENTS {
-            let fragment_value: Option<Fragment> = fragment.map(|f| Fragment::new(f).unwrap());
-            let result: WebUrl = url.clone().with_fragment(fragment_value);
+            let result: WebUrl = url
+                .clone()
+                .with_fragment(fragment.map(|fragment| Fragment::new(fragment).unwrap()));
             let expected: WebUrl = with_part(&url, 5, fragment.unwrap_or(""));
             assert_eq!(result, expected, "url={} fragment={:?}", url, fragment);
         }
@@ -174,12 +232,27 @@ fn add_param() {
     for url in urls() {
         for param in PARAMS {
             let result: WebUrl = url.clone().with_param(QueryParam::new(param).unwrap());
-            let query: String = match url.query() {
-                Some(query) => format!("{}&{}", query, param),
-                None => format!("?{}", param),
-            };
-            let expected: WebUrl = with_part(&url, 4, query.as_str());
+            let expected: WebUrl = with_part(&url, 4, query_with(&url, param).as_str());
             assert_eq!(result, expected, "url={} param={}", url, param);
+        }
+    }
+}
+
+#[test]
+fn add_decoded_param() {
+    for url in urls() {
+        for (name, value) in DECODED_PARAMS {
+            let result: WebUrl = url.clone().with_decoded_param(name, *value);
+            let param: String = match value {
+                Some(value) => format!("{}={}", encode(name), encode(value)),
+                None => encode(name),
+            };
+            let expected: WebUrl = with_part(&url, 4, query_with(&url, param.as_str()).as_str());
+            assert_eq!(
+                result, expected,
+                "url={} name={} value={:?}",
+                url, name, value
+            );
         }
     }
 }
