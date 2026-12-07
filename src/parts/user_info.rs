@@ -8,7 +8,7 @@ use core::fmt::{Debug, Formatter};
 ///
 /// - A [WebUrl] never holds user info, so this is split off by [WebUrl::parse_with_user_info].
 /// - The `username` may be empty & the `password` may be empty or absent.
-/// - The `Debug` output never shows the password & there is no `Display` output.
+/// - The `Debug` output never shows the username or the password & there is no `Display` output.
 ///
 /// # RFC 3986
 /// The user info is `*( unreserved / pct-encoded / sub-delims / ":" )`.
@@ -109,14 +109,15 @@ impl UserInfo<'_> {
 
 impl Debug for UserInfo<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        // The username is hidden too, since some services put a token there.
         f.debug_struct("UserInfo")
-            .field("username", &self.username)
+            .field("username", &Redacted)
             .field("password", &self.password.map(|_| Redacted))
             .finish()
     }
 }
 
-/// The debug output in place of a password.
+/// The debug output in place of a username or a password.
 struct Redacted;
 
 impl Debug for Redacted {
@@ -194,15 +195,22 @@ mod tests {
 
     #[test]
     fn debug() {
-        let user_info: UserInfo = UserInfo::parse(b"user:secret").unwrap();
-        let debug: String = format!("{:?}", user_info);
-        assert_eq!(
-            debug,
-            "UserInfo { username: \"user\", password: Some(<redacted>) }"
-        );
-
-        let user_info: UserInfo = UserInfo::parse(b"user").unwrap();
-        let debug: String = format!("{:?}", user_info);
-        assert_eq!(debug, "UserInfo { username: \"user\", password: None }");
+        // Only whether there is a password is shown.
+        let test_cases: &[(&[u8], &str)] = &[
+            (
+                b"user:secret",
+                "UserInfo { username: <redacted>, password: Some(<redacted>) }",
+            ),
+            (
+                b"token",
+                "UserInfo { username: <redacted>, password: None }",
+            ),
+            (b"", "UserInfo { username: <redacted>, password: None }"),
+        ];
+        for (input, expected) in test_cases {
+            let user_info: UserInfo = UserInfo::parse(input).unwrap();
+            let debug: String = format!("{:?}", user_info);
+            assert_eq!(debug, *expected, "input={}", input.escape_ascii());
+        }
     }
 }

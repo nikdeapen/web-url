@@ -101,7 +101,8 @@ assert_eq!(user_info.to_url_string(&url), "https://user:p%40ss@example.com/");
 ```
 
 - The user info follows RFC 3986, so an '@' or ':' char in a password is written as `%40` or `%3A`.
-- The `Debug` output of a `UserInfo` never shows its password & it has no `Display` output.
+- The `Debug` output of a `UserInfo` never shows its username or password & it has no `Display`
+  output, since some services put a token in the username.
 
 ## Normalization
 

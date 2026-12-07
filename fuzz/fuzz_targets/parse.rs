@@ -278,7 +278,7 @@ fn check_string(text: &str, url: &Result<WebUrl, ParseError>) {
 ///
 /// - The URL that is left is parsed like `parse`, so it never holds user info.
 /// - The user info is written back into the URL & read back the same.
-/// - The debug output of the user info never shows its password.
+/// - The debug output of the user info never shows its username or password.
 fn check_user_info(data: &[u8], text: &str) {
     let result: Result<(WebUrl, Option<UserInfo>), ParseError> = WebUrl::parse_with_user_info(data);
     let parts: Result<(Parts, Option<UserInfoParts>), ParseError> =
@@ -304,8 +304,7 @@ fn check_user_info(data: &[u8], text: &str) {
             "None"
         };
         let expected: String = format!(
-            "UserInfo {{ username: {:?}, password: {} }}",
-            info.username(),
+            "UserInfo {{ username: <redacted>, password: {} }}",
             password
         );
         assert_eq!(format!("{:?}", info), expected);
