@@ -104,7 +104,7 @@ fn normalize_scheme(scheme: &str) -> Result<String, Error> {
 ///
 /// - An authority with an '@' char has user info, which is rejected in every form of it.
 /// - A bracketed address ends at its first ']' char, if the port or the end follows that char.
-/// - Otherwise the port follows the last ':' char.
+/// - Otherwise the port starts at the first ':' char, since a domain has no ':' char.
 fn split_authority(authority: &str) -> Result<(&str, &str), Error> {
     if authority.contains('@') {
         return Err(UserInfoNotSupported);
@@ -115,7 +115,7 @@ fn split_authority(authority: &str) -> Result<(&str, &str), Error> {
     {
         return Ok(authority.split_at(close + 1));
     }
-    Ok(authority.split_at(authority.rfind(':').unwrap_or(authority.len())))
+    Ok(authority.split_at(authority.find(':').unwrap_or(authority.len())))
 }
 
 /// Normalizes the `host`, which is a bracketed IPv6 address, an IPv4 address, or a domain name.

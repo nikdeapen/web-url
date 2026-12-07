@@ -10,6 +10,7 @@ use core::iter::once;
 /// - The `value` may be empty or absent.
 /// - The `name` never has a '=' or '&' char & the `value` never has a '&' char.
 /// - Those chars are written as their octets instead, like `%3D` & `%26`.
+/// - A param made with `new` is not normalized, so its octets may have lowercase hex digits.
 ///
 /// # Examples
 /// ```
@@ -50,7 +51,7 @@ impl<'a> QueryParam<'a> {
     /// Checks if the `param` is valid.
     #[must_use]
     pub const fn is_valid(param: &str) -> bool {
-        let (name, value) = Self::split(param);
+        let (name, value) = parse::split_at_first(param, b'=');
         Self::is_valid_parts(name, value)
     }
 
@@ -62,44 +63,28 @@ impl<'a> QueryParam<'a> {
                 None => true,
             }
     }
-
-    /// Splits the `param` into a name & optional value on the first '=' char.
-    #[inline]
-    const fn split(param: &str) -> (&str, Option<&str>) {
-        let bytes: &[u8] = param.as_bytes();
-        let mut index: usize = 0;
-        while index < bytes.len() {
-            if bytes[index] == b'=' {
-                let (name, value) = param.split_at(index);
-                let (_, value) = value.split_at(1);
-                return (name, Some(value));
-            }
-            index += 1;
-        }
-        (param, None)
-    }
 }
 
 impl<'a> QueryParam<'a> {
     //! Construction
 
-    /// Creates a new query parameter.
+    /// Creates a new query parameter from the `param`, which is split at its first '=' char.
     ///
     /// # Errors
     /// - [Error::InvalidQueryParam] if the `param` is not valid.
     pub const fn new(param: &'a str) -> Result<Self, Error> {
-        let (name, value) = Self::split(param);
+        let (name, value) = parse::split_at_first(param, b'=');
         Self::from_parts(name, value)
     }
 
-    /// Creates a new query parameter.
+    /// Creates a new query parameter from the `param`, which is split at its first '=' char.
     ///
     /// # Safety
     /// The `param` must be valid.
     #[inline]
     pub const unsafe fn new_unchecked(param: &'a str) -> Self {
         // A valid param split at its first '=' char is a valid name & value.
-        let (name, value) = Self::split(param);
+        let (name, value) = parse::split_at_first(param, b'=');
         unsafe { Self::from_parts_unchecked(name, value) }
     }
 
@@ -153,7 +138,9 @@ impl<'a> QueryParam<'a> {
     ///
     /// - The `name` is matched as it appears in the param, so it is not decoded.
     /// - The hex digits of a percent-encoded octet match in either letter case.
-    pub(crate) fn is_name(self, name: &str) -> bool {
+    /// - This is how [Query::param](crate::Query::param) matches a name, & the param mutations too.
+    #[must_use]
+    pub fn is_name(self, name: &str) -> bool {
         parse::eq_ignore_octet_case(self.name, name)
     }
 }
@@ -181,8 +168,10 @@ impl<'a> QueryParam<'a> {
 
     /// Checks if the decoded name is the `name`.
     ///
-    /// A name that does not decode to valid UTF-8 is never the `name`.
-    pub(crate) fn is_decoded_name(self, name: &str) -> bool {
+    /// - A name that does not decode to valid UTF-8 is never the `name`.
+    /// - This is how [Query::decoded_param](crate::Query::decoded_param) matches a name.
+    #[must_use]
+    pub fn is_decoded_name(self, name: &str) -> bool {
         self.decoded_name().is_ok_and(|decoded| decoded == name)
     }
 }

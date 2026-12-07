@@ -8,6 +8,7 @@ use core::ops::Range;
 ///
 /// - The `value` is the URL string that failed to parse, or the [WebUrl] that failed to change.
 /// - The debug output of a URL string has no user info, which often holds credentials.
+/// - The user info is found by the shape of the URL, like a lenient parser finds it.
 /// - The `value` & `into_value` fns still have the whole URL string.
 ///
 /// # Examples
@@ -106,13 +107,19 @@ impl ValueError<String> {
 
     /// Gets the index of the authority in the `url`, or `None` when no scheme leads to one.
     ///
-    /// A '\\' char after the scheme counts as a slash, since lenient parsers read it as one.
+    /// - A '\\' char after the scheme counts as a slash, since lenient parsers read it as one.
+    /// - A tab or newline among the slashes is skipped, since lenient parsers remove them first.
     fn authority_start(url: &str) -> Option<usize> {
         let colon: usize = url.find(':')?;
         let after: &str = &url[colon + 1..];
-        let slashes: usize = after.len() - after.trim_start_matches(['/', '\\']).len();
+        let slashes: usize = after.len() - after.trim_start_matches(Self::is_slash).len();
         let is_scheme: bool = !url[..colon].contains(['/', '\\', '?', '#', '@']);
         (is_scheme && slashes != 0).then_some(colon + 1 + slashes)
+    }
+
+    /// Checks if the char `c` is read as a slash, or is skipped among the slashes.
+    fn is_slash(c: char) -> bool {
+        matches!(c, '/' | '\\' | '\t' | '\n' | '\r')
     }
 }
 
@@ -174,6 +181,11 @@ mod tests {
             ("http:///user:pass@host/", "http:///host/"),
             ("http:\\\\user:pass@host/", "http:\\\\host/"),
             ("http://user:pa\\ss@host/", "http://host/"),
+            // A tab or newline among the slashes is skipped, since lenient parsers remove them.
+            ("http://\t/user:pass@host/", "http://\t/host/"),
+            ("http:/\n/user:pass@host/", "http:/\n/host/"),
+            ("http:\r\n//user:pass@host/", "http:\r\n//host/"),
+            ("foo:/\t/user:pass@host/", "foo:/\t/host/"),
             // With no scheme before an authority, everything up to the last '@' char is removed.
             ("user:pass@host/path", "host/path"),
             ("//user:pass@host/", "host/"),
@@ -227,6 +239,21 @@ mod tests {
             format!("{:?}", error),
             "ValueError { value: \"http://\", error: InvalidHost }"
         );
+    }
+
+    #[test]
+    fn debug_web_url() {
+        // A URL never holds user info, so the URL of a failed change is printed whole.
+        let url: WebUrl = WebUrl::try_from("http://host/a?q").unwrap();
+        let error: ValueError<WebUrl> = url.with_decoded_segment("..").unwrap_err();
+        assert_eq!(
+            format!("{:?}", error),
+            "ValueError { value: \"http://host/a?q\", error: InvalidPathSegment }"
+        );
+        assert!(format!("{:#?}", error).contains("InvalidPathSegment"));
+
+        let error: Box<dyn std::error::Error> = Box::new(error);
+        assert_eq!(error.to_string(), "invalid path segment");
     }
 
     #[test]

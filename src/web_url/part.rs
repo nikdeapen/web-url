@@ -1,4 +1,4 @@
-/// A part of a web-based URL string that ends at one of the [Offsets].
+/// A part of a web-based URL string that ends at one of the [Offsets](super::Offsets).
 ///
 /// The parts are in URL order, which `Offsets::resize` relies on.
 #[must_use]

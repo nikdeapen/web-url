@@ -135,30 +135,41 @@ fn parts_of(url: &WebUrl) -> [String; 6] {
     ]
 }
 
+/// Parses a URL from its text with one of the parse fns.
+type Parse = fn(&str) -> Result<WebUrl, Error>;
+
+/// The parse fns that read a URL from borrowed text, with their names.
+const PARSERS: &[(&str, Parse)] = &[
+    ("from_str", |text| WebUrl::from_str(text)),
+    ("try_from", |text| WebUrl::try_from(text)),
+    ("parse", |text| WebUrl::parse(text.as_bytes())),
+];
+
+/// Gets the expected result of `parse_with_user_info` for the `input`.
+///
+/// The `user@` of the host piece is split off & the URL that is left is parsed as usual.
+fn expected_with_user_info(
+    input: &str,
+    expected: Result<Parts, Error>,
+) -> Result<(String, Option<&'static str>), Error> {
+    match input.split_once("://user@") {
+        Some((scheme, rest)) => {
+            let url: String = format!("{}://{}", scheme, rest);
+            WebUrl::from_str(url.as_str()).map(|url| (String::from(url), Some("user")))
+        }
+        None => expected.map(|parts| (parts.concat(), None)),
+    }
+}
+
 #[test]
 fn parse() {
     for index in 0..url_count() {
         let (input, expected) = url_at(index);
         let expected: Result<String, Error> = expected.map(|parts| parts.concat());
-
-        let result: Result<WebUrl, Error> = WebUrl::from_str(input.as_str());
-        assert_eq!(
-            result.map(String::from),
-            expected,
-            "from_str input={}",
-            input
-        );
-
-        let result: Result<WebUrl, Error> = WebUrl::try_from(input.as_str());
-        assert_eq!(
-            result.map(String::from),
-            expected,
-            "try_from input={}",
-            input
-        );
-
-        let result: Result<WebUrl, Error> = WebUrl::parse(input.as_bytes());
-        assert_eq!(result.map(String::from), expected, "parse input={}", input);
+        for (name, parse) in PARSERS {
+            let result: Result<String, Error> = parse(input.as_str()).map(String::from);
+            assert_eq!(result, expected, "{} input={}", name, input);
+        }
     }
 }
 
@@ -166,19 +177,13 @@ fn parse() {
 fn parse_with_user_info() {
     for index in 0..url_count() {
         let (input, expected) = url_at(index);
-
-        // The `user@` of the host piece is split off & the URL that is left is parsed as usual.
-        let expected: Result<(String, Option<&str>), Error> = match input.split_once("://user@") {
-            Some((scheme, rest)) => {
-                let url: String = format!("{}://{}", scheme, rest);
-                WebUrl::from_str(url.as_str()).map(|url| (String::from(url), Some("user")))
-            }
-            None => expected.map(|parts| (parts.concat(), None)),
-        };
+        let expected: Result<(String, Option<&str>), Error> =
+            expected_with_user_info(input.as_str(), expected);
 
         let result: Result<(String, Option<&str>), Error> =
             WebUrl::parse_with_user_info(input.as_bytes()).map(|(url, user_info)| {
-                assert!(user_info.is_none_or(|user_info| user_info.password().is_none()));
+                let password: Option<&str> = user_info.and_then(|user_info| user_info.password());
+                assert_eq!(password, None, "input={}", input);
                 (
                     String::from(url),
                     user_info.map(|user_info| user_info.username()),

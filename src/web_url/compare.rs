@@ -39,14 +39,14 @@ impl Borrow<str> for WebUrl {
 #[cfg(test)]
 mod tests {
     use crate::WebUrl;
-    use std::collections::HashSet;
     use std::collections::hash_map::DefaultHasher;
+    use std::collections::{BTreeSet, HashSet};
     use std::hash::{Hash, Hasher};
     use std::str::FromStr;
 
-    fn hash_of(url: &WebUrl) -> u64 {
+    fn hash_of<T: Hash + ?Sized>(value: &T) -> u64 {
         let mut hasher: DefaultHasher = DefaultHasher::new();
-        url.hash(&mut hasher);
+        value.hash(&mut hasher);
         hasher.finish()
     }
 
@@ -97,10 +97,22 @@ mod tests {
 
     #[test]
     fn borrow() {
-        let mut set: HashSet<WebUrl> = HashSet::default();
-        set.insert(WebUrl::from_str("https://example.com").unwrap());
+        // The `Borrow<str>` contract needs the same hash & order as the `str` of the URL.
+        let url: WebUrl = WebUrl::from_str("https://example.com").unwrap();
+        assert_eq!(hash_of(&url), hash_of(url.as_str()));
 
+        let mut set: HashSet<WebUrl> = HashSet::default();
+        set.insert(url.clone());
         assert!(set.contains("https://example.com/"));
         assert!(!set.contains("https://other.com/"));
+
+        let mut set: BTreeSet<WebUrl> = BTreeSet::default();
+        set.insert(url);
+        set.insert(WebUrl::from_str("http://b/").unwrap());
+        set.insert(WebUrl::from_str("http://a:1/").unwrap());
+        assert!(set.contains("https://example.com/"));
+        assert!(!set.contains("https://other.com/"));
+        let order: Vec<&str> = set.iter().map(WebUrl::as_str).collect();
+        assert_eq!(order, ["http://a:1/", "http://b/", "https://example.com/"]);
     }
 }

@@ -71,27 +71,28 @@ fn merge(base_path: &str, path: &str) -> String {
     format!("{}/{}", kept, path)
 }
 
-/// Resolves the path & query of a reference against the `base` URL.
+/// Resolves the `path` & `query` of a reference against the `base` URL.
 ///
-/// The `absolute` path of a reference with an authority or a path that starts with a '/' is kept.
+/// - A reference with an `authority` or an absolute `path` keeps its own path.
+/// - A reference with neither a path nor a `query` keeps the path & query of the `base` URL.
 ///
 /// # RFC 3986
 /// <https://www.rfc-editor.org/rfc/rfc3986#section-5.2.2>
 fn resolve_path<'a>(
     base: &'a WebUrl,
-    absolute: bool,
+    authority: &str,
     path: &str,
     query: &'a str,
 ) -> (String, &'a str) {
     let base_path: &str = base.path().as_str();
-    let base_query: &str = base.query().map_or("", |query| query.as_str());
-    if absolute {
+    if !authority.is_empty() || path.starts_with('/') {
         (String::from(path), query)
     } else if !path.is_empty() {
         (merge(base_path, path), query)
     } else if !query.is_empty() {
         (String::from(base_path), query)
     } else {
+        let base_query: &str = base.query().map_or("", |query| query.as_str());
         (String::from(base_path), base_query)
     }
 }
@@ -110,13 +111,13 @@ fn resolve(base: &WebUrl, reference: &str) -> String {
         return String::from(reference);
     }
 
-    let absolute: bool = !authority.is_empty() || path.starts_with('/');
-    let (path, query): (String, &str) = resolve_path(base, absolute, path, query);
+    let (path, query): (String, &str) = resolve_path(base, authority, path, query);
     let authority: String = if authority.is_empty() {
         authority_of(base)
     } else {
         String::from(authority)
     };
+
     format!(
         "{}:{}{}{}{}",
         base.scheme(),

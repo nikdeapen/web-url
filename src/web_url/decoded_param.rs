@@ -11,6 +11,8 @@ impl WebUrl {
 
     /// Adds the query param with the decoded `name` & `value`.
     ///
+    /// A query that is just a '?' is still one empty param, so the param follows a '&'.
+    ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.
     pub fn add_decoded_param(&mut self, name: &str, value: Option<&str>) {
@@ -28,7 +30,8 @@ impl WebUrl {
 
     /// Removes every query param with the decoded `name` & gets the number of removed params.
     ///
-    /// Removing every param removes the query along with its '?'.
+    /// - A param name that does not decode to valid UTF-8 is never the `name`.
+    /// - Removing every param removes the query along with its '?'.
     pub fn remove_decoded_params(&mut self, name: &str) -> usize {
         self.rebuild_query(|param| param.is_decoded_name(name), None::<DecodedParam>)
     }
@@ -43,6 +46,7 @@ impl WebUrl {
     ///
     /// - The first param with the name is replaced in its position & the rest are removed.
     /// - The param is appended as with `add_decoded_param` when no param has the name.
+    /// - A param name that does not decode to valid UTF-8 is never the `name`.
     ///
     /// # Panics
     /// Panics if the resulting URL would exceed `WebUrl::MAX_LEN`. The URL is left unmodified.

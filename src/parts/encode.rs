@@ -22,7 +22,8 @@ pub(crate) const fn is_unreserved(c: u8) -> bool {
 
 /// Gets the length of the percent-encoded `text`.
 ///
-/// A length that overflows is `usize::MAX`, which is over the length limit of any URL.
+/// - A length that overflows is `usize::MAX`, which is over the limit of a URL on a 64-bit target.
+/// - On any target it cannot be allocated, so a URL of that length is never built.
 pub(crate) fn percent_encoded_len(text: &str) -> usize {
     ENCODER.encoded_len(text.as_bytes()).unwrap_or(usize::MAX)
 }

@@ -4,7 +4,7 @@ use libfuzzer_sys::fuzz_target;
 use std::borrow::Cow;
 use std::str::FromStr;
 use std::string::FromUtf8Error;
-use web_url::{Error, QueryParam, WebUrl};
+use web_url::{Error, Query, QueryParam, WebUrl};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(text) = std::str::from_utf8(data) {
@@ -93,9 +93,27 @@ where
     assert_eq!(Ok(mutated), with_params(url, params.as_slice()));
 }
 
-/// Checks that the `found` param is the `first` param that is a match.
-fn check_found(found: Option<QueryParam>, first: Option<&str>) {
-    assert_eq!(found.map(|found| found.to_string()).as_deref(), first);
+/// Checks that the `found` param is the first of the params of the `url` that `is_match`.
+///
+/// The `has_name` fn of a [QueryParam] must find the same params as `is_match`.
+fn check_found<H, M>(url: &WebUrl, found: Option<QueryParam>, has_name: H, is_match: M)
+where
+    H: Fn(QueryParam) -> bool,
+    M: Fn(&str) -> bool,
+{
+    let params: Vec<&str> = params_of(url);
+    let expected: Vec<&str> = params.into_iter().filter(|param| is_match(param)).collect();
+    let result: Vec<String> = url
+        .query()
+        .into_iter()
+        .flat_map(Query::params)
+        .filter(|param| has_name(*param))
+        .map(|param| param.to_string())
+        .collect();
+    assert_eq!(result, expected);
+
+    let found: Option<String> = found.map(|found| found.to_string());
+    assert_eq!(found.as_deref(), expected.first().copied());
 }
 
 /// Checks the mutations of the `url` with the `text` as a param & as a decoded param.
@@ -150,8 +168,8 @@ fn check_param(url: &WebUrl, param: QueryParam, text: &str) {
     let is_match = |other: &str| is_name(other, name);
     let params: Vec<&str> = params_of(url);
 
-    let first: Option<&str> = params.iter().copied().find(|other| is_match(other));
-    check_found(url.query().and_then(|query| query.param(name)), first);
+    let found: Option<QueryParam> = url.query().and_then(|query| query.param(name));
+    check_found(url, found, |param| param.is_name(name), is_match);
 
     let added: Vec<&str> = [params.as_slice(), &[text]].concat();
     check_mutation(url, (added, 0), |url| {
@@ -209,23 +227,25 @@ fn is_decoded_name(param: &str, name: &str) -> bool {
     decode(split_param(param).0).is_ok_and(|decoded| decoded == name)
 }
 
+/// Gets the text of a param with the `name` & `value` percent-encoded.
+fn encoded_param(name: &str, value: Option<&str>) -> String {
+    match value {
+        Some(value) => format!("{}={}", encode(name), encode(value)),
+        None => encode(name),
+    }
+}
+
 /// Checks the mutations of the `url` with the decoded `name` & `value` of a param.
 ///
 /// A param is matched by its decoded name & is written with its name & value percent-encoded.
 fn check_decoded_param(url: &WebUrl, name: &str, value: Option<&str>) {
     let is_match = |other: &str| is_decoded_name(other, name);
     let params: Vec<&str> = params_of(url);
-    let text: String = match value {
-        Some(value) => format!("{}={}", encode(name), encode(value)),
-        None => encode(name),
-    };
+    let text: String = encoded_param(name, value);
     let text: &str = text.as_str();
 
-    let first: Option<&str> = params.iter().copied().find(|other| is_match(other));
-    check_found(
-        url.query().and_then(|query| query.decoded_param(name)),
-        first,
-    );
+    let found: Option<QueryParam> = url.query().and_then(|query| query.decoded_param(name));
+    check_found(url, found, |param| param.is_decoded_name(name), is_match);
 
     let added: Vec<&str> = [params.as_slice(), &[text]].concat();
     check_mutation(url, (added, 0), |url| {

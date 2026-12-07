@@ -1,22 +1,29 @@
 use crate::serde::BorrowedStrVisitor;
 use crate::{Fragment, Path, Query, QueryParam, Scheme};
 
-/// Implements `Serialize` & `Deserialize` for a part type, which is written as its string.
-macro_rules! impl_serde_part {
-    ($ty:ident, $expecting:literal) => {
+/// Implements [serde::Serialize] for a part type, which is written as its string.
+macro_rules! impl_serialize_str {
+    ($ty:ident) => {
         /// The part is written as its string in every format.
         impl ::serde::Serialize for $ty<'_> {
             fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
             where
                 S: ::serde::Serializer,
             {
-                serializer.collect_str(self)
+                serializer.serialize_str(self.as_str())
             }
         }
+    };
+}
 
+/// Implements [serde::Deserialize] for a part type, which borrows its string from the input.
+macro_rules! impl_deserialize_borrowed {
+    ($ty:ident, $expecting:literal) => {
         /// The part is read from a string with the same rules as `new`, so it is not normalized.
         ///
-        /// - The part borrows from the input, so a string with escapes or an owned one is not read.
+        /// - The part borrows from the input, so it is read from a borrowed string.
+        /// - A borrowed byte string that is UTF-8 is read as a string.
+        /// - A string with escapes or an owned string is not read.
         /// - No error shows the text, since a part of a URL can hold a secret like a token.
         impl<'de: 'a, 'a> ::serde::Deserialize<'de> for $ty<'a> {
             fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -29,11 +36,28 @@ macro_rules! impl_serde_part {
     };
 }
 
-impl_serde_part!(Scheme, "a borrowed URL scheme string");
-impl_serde_part!(Path, "a borrowed URL path string");
-impl_serde_part!(Query, "a borrowed URL query string");
-impl_serde_part!(QueryParam, "a borrowed URL query param string");
-impl_serde_part!(Fragment, "a borrowed URL fragment string");
+impl_serialize_str!(Scheme);
+impl_serialize_str!(Path);
+impl_serialize_str!(Query);
+impl_serialize_str!(Fragment);
+
+/// The param is written as its string in every format.
+///
+/// The name & value are separate strings, so the param is written with its `Display` output.
+impl ::serde::Serialize for QueryParam<'_> {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: ::serde::Serializer,
+    {
+        serializer.collect_str(self)
+    }
+}
+
+impl_deserialize_borrowed!(Scheme, "a borrowed URL scheme string");
+impl_deserialize_borrowed!(Path, "a borrowed URL path string");
+impl_deserialize_borrowed!(Query, "a borrowed URL query string");
+impl_deserialize_borrowed!(QueryParam, "a borrowed URL query param string");
+impl_deserialize_borrowed!(Fragment, "a borrowed URL fragment string");
 
 #[cfg(test)]
 mod tests {
@@ -144,11 +168,14 @@ mod tests {
     #[test]
     fn error_hides_text() {
         let text: &str = "?token=secret\u{e9}";
-        let errors: [DeError; 4] = [
+        let errors: [DeError; 7] = [
             Query::deserialize(BorrowedStrDeserializer::new(text)).unwrap_err(),
             Query::deserialize(text.into_deserializer()).unwrap_err(),
             Query::deserialize(BorrowedBytesDeserializer::new(b"?token=secret\xff")).unwrap_err(),
             Query::deserialize(BytesDeserializer::new(text.as_bytes())).unwrap_err(),
+            Path::deserialize(BorrowedStrDeserializer::new("/secret x")).unwrap_err(),
+            Fragment::deserialize(BorrowedStrDeserializer::new("#secret x")).unwrap_err(),
+            QueryParam::deserialize(BorrowedStrDeserializer::new("token=secret&")).unwrap_err(),
         ];
         for error in errors {
             let error: String = error.to_string();

@@ -1,11 +1,13 @@
 use crate::Error::InvalidFragment;
-use crate::{Error, parse};
+use crate::{Error, parse, percent_decode};
+use alloc::borrow::Cow;
 use core::fmt::{Debug, Display, Formatter};
 
 /// A web-based URL fragment.
 ///
 /// - The `fragment` string will not be empty and will always start with a '#'.
 /// - The `fragment` value (after the '#') may be empty.
+/// - A fragment made with `new` is not normalized, so its octets may have lowercase hex digits.
 ///
 /// # Examples
 /// ```
@@ -84,6 +86,20 @@ impl<'a> Fragment<'a> {
     }
 }
 
+impl<'a> Fragment<'a> {
+    //! Decoding
+    //!
+    //! A '+' char is not a space here, since the fragment is not form-encoded.
+
+    /// Gets the decoded fragment value. (will not contain the '#' prefix)
+    ///
+    /// # Errors
+    /// - [Error::InvalidUtf8] if the decoded value is not valid UTF-8.
+    pub fn decoded_value(self) -> Result<Cow<'a, str>, Error> {
+        percent_decode(self.value())
+    }
+}
+
 impl<'a> Debug for Fragment<'a> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         Debug::fmt(self.fragment, f)
@@ -98,7 +114,9 @@ impl<'a> Display for Fragment<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::Fragment;
+    use crate::Error::InvalidUtf8;
+    use crate::{Error, Fragment};
+    use std::borrow::Cow;
 
     #[test]
     fn is_valid() {
@@ -143,6 +161,24 @@ mod tests {
             let value: Fragment = Fragment::new(input).unwrap();
             assert_eq!(value.as_str(), *input, "input={}", input);
             assert_eq!(value.value(), *expected, "input={}", input);
+        }
+    }
+
+    #[test]
+    fn decoded_value() {
+        let test_cases: &[(&str, Result<&str, Error>)] = &[
+            ("#", Ok("")),
+            ("#intro", Ok("intro")),
+            // A '+' char is not a space, since the fragment is not form-encoded.
+            ("#a%20b+c", Ok("a b+c")),
+            ("#%2D-%2d", Ok("---")),
+            ("#caf%C3%A9", Ok("caf\u{e9}")),
+            ("#%ff", Err(InvalidUtf8)),
+        ];
+        for (input, expected) in test_cases {
+            let fragment: Fragment = Fragment::new(input).unwrap();
+            let expected: Result<Cow<str>, Error> = expected.map(Cow::Borrowed);
+            assert_eq!(fragment.decoded_value(), expected, "input={}", input);
         }
     }
 

@@ -8,7 +8,7 @@ license = "MIT"
 rust-version = "1.88"
 keywords = ["url", "web", "parse", "normalization"]
 categories = ["no-std", "parser-implementations", "web-programming"]
-exclude = [".github/", ".idea/", ".gitignore", "CONTRIBUTING.md", "FUTURE.md", "ISSUES.md"]
+include = ["src/", "CHANGELOG.md", "LICENSE", "README.md"]
 
 [package.metadata.docs.rs]
 all-features = true

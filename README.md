@@ -45,7 +45,8 @@ The dependencies are the [`address`](https://crates.io/crates/address) &
 - `serde`: Adds the `Serialize` & `Deserialize` impls of `WebUrl` & the component types. Each is
   written as its string in every format. It turns on the `serde` feature of `address` too.
     - A `WebUrl` is normalized when it is read.
-    - A component type borrows from the input, so it is only read from a string without escapes.
+    - A component type borrows from the input, so it is only read from a string without escapes, or
+      from a borrowed byte string that is UTF-8.
 
 The crate is `no_std` & always needs `alloc`, since a `WebUrl` owns its string. The following
 feature selects what it builds on:
@@ -196,6 +197,7 @@ The component types hold their text as it appears in the URL, which is still per
 - `QueryParam::decoded_name` & `QueryParam::decoded_value` decode the name & the value. A '+' char
   is a space in these, as in the `application/x-www-form-urlencoded` format.
 - `Query::decoded_param` gets the first parameter with a decoded name.
+- `Fragment::decoded_value` decodes the fragment. A '+' char is not a space here.
 
 Decoded text that is not valid UTF-8 is an `Error::InvalidUtf8` error.
 
@@ -245,9 +247,11 @@ URLs can be mutated in place & every mutation keeps the URL normalized:
   `replace_params` replaces every parameter with a name with a single parameter.
 - A parameter name is matched as it appears in the URL, without decoding it. The hex digits of a
   percent-encoded octet match in either letter case, so the name `%2f` matches `%2F`.
+- `QueryParam::is_name` & `QueryParam::is_decoded_name` match a name the same ways, so every
+  parameter with a name can be found in `Query::params`.
 - `add_segment` adds a percent-encoded segment to the end of the path. It is normalized like a
-  segment of a parsed path. A '/' or '?' char or a dot-segment is an `Error::InvalidPathSegment`
-  error.
+  segment of a parsed path. A dot-segment or a char that is not valid in a segment, like a '/' or
+  '?', is an `Error::InvalidPathSegment` error.
 
 The `with_scheme`, `with_host`, `with_port`, `without_default_port`, `with_path`, `with_query`,
 `with_fragment`, `with_param`, `without_params`, & `with_replaced_params` variants chain on owned

@@ -145,6 +145,11 @@ mod tests {
     }
 
     #[test]
+    fn default() {
+        assert_eq!(Path::default().as_str(), "/");
+    }
+
+    #[test]
     fn value() {
         let test_cases: &[(&str, &str)] = &[("/", ""), ("/a/b", "a/b")];
         for (input, expected) in test_cases {

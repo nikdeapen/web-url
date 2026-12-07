@@ -53,7 +53,9 @@ impl WebUrl {
     ///
     /// # Panics
     /// Panics if the `len` is greater than `Self::MAX_LEN`.
+    #[allow(clippy::absurd_extreme_comparisons)]
     pub(in crate::web_url) fn check_len(len: usize) {
+        // On a 32-bit target the limit is `usize::MAX`, so no length is over it there.
         assert!(
             len <= Self::MAX_LEN,
             "a web-url with '{}' bytes is longer than the max of '{}' bytes",

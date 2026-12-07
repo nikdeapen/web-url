@@ -11,24 +11,22 @@ use crate::Error::InvalidPort;
 pub(crate) fn parse_port(port: &str) -> Result<Option<u16>, Error> {
     debug_assert!(port.is_empty() || port.starts_with(':'));
 
-    let Some(digits) = port.strip_prefix(':') else {
-        return Ok(None);
-    };
-    if digits.is_empty() {
-        return Ok(None);
+    match port.strip_prefix(':') {
+        None | Some("") => Ok(None),
+        Some(digits) => parse_port_digits(digits).map(Some).ok_or(InvalidPort),
     }
+}
 
+/// Parses the decimal `digits` of a port, which is `None` if they are not a [u16].
+fn parse_port_digits(digits: &str) -> Option<u16> {
     let mut value: u16 = 0;
     for c in digits.bytes() {
         if !c.is_ascii_digit() {
-            return Err(InvalidPort);
+            return None;
         }
-        value = value
-            .checked_mul(10)
-            .and_then(|value| value.checked_add(u16::from(c - b'0')))
-            .ok_or(InvalidPort)?;
+        value = value.checked_mul(10)?.checked_add(u16::from(c - b'0'))?;
     }
-    Ok(Some(value))
+    Some(value)
 }
 
 /// Gets the number of decimal digits in the `port`.
