@@ -29,7 +29,7 @@ std = ["address/std", "serde?/std"]
 
 [dependencies]
 address = { version = "0.29.0", default-features = false, features = ["alloc"] }
-enc = { version = "0.22.0", default-features = false, features = ["alloc", "percent"] }
+enc = { version = "0.23.0", default-features = false, features = ["alloc", "percent"] }
 serde = { version = "1.0.121", optional = true, default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
